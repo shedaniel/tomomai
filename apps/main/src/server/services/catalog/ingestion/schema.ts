@@ -9,7 +9,8 @@ export const noteCountsSchema = z.object({ tap: count, hold: count, slide: count
 /** A completed catalog chart, as collection produces it and an upload must provide it. */
 export const catalogChartSchema = z.object({
   game: gameIdSchema,
-  songName: z.string().min(1),
+  // maimai has a song with an empty title, told apart by its artist.
+  songName: z.string(),
   chartType: count,
   difficulty: count,
   artist: z.string(),

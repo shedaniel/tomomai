@@ -39,4 +39,8 @@ describe("catalog upload boundary", () => {
     expect(() => parseCatalogUpload("maimai", [{ ...maimai, songName: "Ｌｉｎｋ" }])).toThrow("Song title is not normalized: Ｌｉｎｋ STD MASTER");
     expect(parseCatalogUpload("chunithm", [{ ...chart, songName: "ネ！コ！" }])[0].songName).toBe("ネ！コ！");
   });
+
+  it("accepts an empty title, which a real maimai song has", () => {
+    expect(parseCatalogUpload("maimai", [{ ...chart, game: "maimai", difficulty: 3, songName: "" }])[0].songName).toBe("");
+  });
 });
