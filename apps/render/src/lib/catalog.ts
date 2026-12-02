@@ -26,7 +26,7 @@ const CATALOG_TTL_MS = 1000 * 60 * 5; // 5 min — balances freshness vs CDN reu
 const FETCH_TIMEOUT_MS = 15_000;
 
 const sharedAgent = new Agent({
-  connect: { timeout: 30_000, rejectUnauthorized: false },
+  connect: { timeout: 30_000 },
   connections: 16,
 });
 

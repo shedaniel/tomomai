@@ -1,4 +1,4 @@
-import { getCachedImageBuffer } from "./image_cacher";
+import { getCachedImageBuffer, isMaimaidxJpHost } from "./image_cacher";
 import { logger } from "./logger";
 import { FontLibrary, Image, loadImage } from 'skia-canvas';
 import path from 'path';
@@ -6,10 +6,20 @@ import { Agent } from 'undici';
 import { PUBLIC_DIR } from './paths';
 
 const sharedFetchAgent = new Agent({
+  connect: { timeout: 30_000 },
+  connections: 16,
+  pipelining: 1,
+});
+
+const maimaidxFetchAgent = new Agent({
   connect: { timeout: 30_000, rejectUnauthorized: false },
   connections: 16,
   pipelining: 1,
 });
+
+function dispatcherForUrl(url: string): Agent {
+  return isMaimaidxJpHost(url) ? maimaidxFetchAgent : sharedFetchAgent;
+}
 
 // In-memory cache of fetched base64 data URLs (legacy, kept for fetchImageForServer
 // callers that still need a data URL string).
@@ -82,7 +92,7 @@ async function fetchBufferForServer(url: string): Promise<{ buffer: Buffer; cont
 
   const response = await fetch(url, {
     // @ts-ignore - dispatcher exists on undici but not in lib.dom
-    dispatcher: sharedFetchAgent,
+    dispatcher: dispatcherForUrl(url),
   });
   if (!response.ok) {
     throw new Error(`Failed to fetch image: ${response.statusText}`);
@@ -184,7 +194,7 @@ export async function fetchImageForServer(url: string): Promise<string> {
     } else {
       const response = await fetch(finalUrl, {
         // @ts-ignore - dispatcher property exists but TypeScript doesn't recognize it
-        dispatcher: sharedFetchAgent,
+        dispatcher: dispatcherForUrl(finalUrl),
       });
       if (!response.ok) {
         throw new Error(`Failed to fetch image: ${response.statusText}`);

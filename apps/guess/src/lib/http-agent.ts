@@ -13,3 +13,12 @@ export const AGENT = new Agent({
     rejectUnauthorized: false,
   },
 });
+
+export function isMaimaidxJpHost(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    return hostname === "maimaidx.jp" || hostname.endsWith(".maimaidx.jp");
+  } catch {
+    return false;
+  }
+}

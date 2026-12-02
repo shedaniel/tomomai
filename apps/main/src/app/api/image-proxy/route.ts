@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Agent } from 'undici';
 import { getCachedImageBuffer, cacheImage } from '@/server/services/image-cache';
+import { agentFetch, isMaimaidxJpHost } from '@/lib/http-agent';
 import { logger } from '@/lib/logger';
 import { withRequestLogContext } from '@/lib/request-logger';
 import { isProxiedImageUrl } from '@/lib/images';
@@ -45,19 +45,14 @@ export const GET = withRequestLogContext("image-proxy", async (request: NextRequ
     }
 
     // Fallback: fetch directly if caching failed
-    const httpsAgent = new Agent({
-      connect: {
-        rejectUnauthorized: false
-      }
-    });
-
-    const response = await fetch(imageUrl, {
-      // @ts-ignore - dispatcher property exists but TypeScript doesn't recognize it
-      dispatcher: httpsAgent,
+    const requestInit: RequestInit = {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
       },
-    });
+    };
+    const response = isMaimaidxJpHost(imageUrl)
+      ? await agentFetch(imageUrl, requestInit)
+      : await fetch(imageUrl, requestInit);
 
     if (!response.ok) {
       return new NextResponse(`Failed to fetch image: ${response.status}`, { status: response.status });
