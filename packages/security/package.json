@@ -17,14 +17,16 @@
       "types": "./src/turnstile.ts"
     }
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "peerDependencies": {
     "ioredis": "^5.11.1",
     "next": "*",
     "rate-limiter-flexible": "*"
   },
   "devDependencies": {
-    "@types/node": "^24.10.13",
+    "@types/node": "^24.19.4",
     "typescript": "^5.9.3"
   }
 }
