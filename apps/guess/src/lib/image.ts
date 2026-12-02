@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { AGENT } from "./http-agent";
+import { AGENT, isMaimaidxJpHost } from "./http-agent";
 import { Rng } from "./rng";
 
 const TARGET = 512; // output edge in px — cover art is square
@@ -33,9 +33,9 @@ const SHUFFLE_MAX_DIST: Record<number, number> = { 0: 100, 1: 30, 2: 12 };
 
 async function fetchCover(url: string): Promise<Buffer> {
   // maimaidx.jp serves cover art behind a cert chain Node won't validate by
-  // default — use the permissive undici dispatcher (see ./http-agent.ts).
+  // default — use the permissive undici dispatcher only for maimaidx.jp.
   const res = await fetch(url, {
-    ...({ dispatcher: AGENT } as RequestInit),
+    ...(isMaimaidxJpHost(url) ? ({ dispatcher: AGENT } as RequestInit) : {}),
     next: { revalidate: 86400 },
   });
   if (!res.ok) throw new Error(`Cover fetch failed: ${res.status}`);

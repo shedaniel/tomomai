@@ -6,8 +6,17 @@ const AGENT = new Agent({
   }
 });
 
+export function isMaimaidxJpHost(input: string | URL): boolean {
+  try {
+    const { hostname } = input instanceof URL ? input : new URL(input);
+    return hostname === "maimaidx.jp" || hostname.endsWith(".maimaidx.jp");
+  } catch {
+    return false;
+  }
+}
+
 // A single keep-alive connection, so every request lands on the same upstream backend.
-export function createPinnedAgent({ verifyTls = false }: { verifyTls?: boolean } = {}): Agent {
+export function createPinnedAgent({ verifyTls = true }: { verifyTls?: boolean } = {}): Agent {
   return new Agent({
     connections: 1,
     keepAliveTimeout: 60_000,
