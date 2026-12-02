@@ -23,6 +23,7 @@ import { authClient, signIn } from "@/lib/auth-client";
 import { getTransition } from "@/lib/animation-constants";
 import { useGame } from "@/components/providers/game-provider";
 import { isGameCnExclusive } from "@/lib/games/frontend";
+import { abortImmediatePasskey } from "@/lib/passkey-immediate";
 import { trpc } from "@/lib/trpc-client";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ interface AuthDialogProps {
   error: string | null;
   onErrorChange: (error: string | null) => void;
   callbackURL: string;
+  passkeyVerifying?: boolean;
 }
 
 function QQIcon({ className }: { className?: string }) {
@@ -119,6 +121,7 @@ function useSocialSignIn(callbackURL: string, onError: (message: string) => void
   const [pending, setPending] = useState<SocialProvider | null>(null);
 
   const start = async (provider: SocialProvider, requestSignUp: boolean) => {
+    abortImmediatePasskey();
     setPending(provider);
     try {
       const result = await signIn.social({
@@ -145,19 +148,23 @@ function SignInPanel({
   callbackURL,
   onError,
   onSwitch,
+  passkeyVerifying = false,
 }: {
   callbackURL: string;
   onError: (message: string | null) => void;
   onSwitch: () => void;
+  passkeyVerifying?: boolean;
 }) {
   const t = useTranslations("auth");
   const { data: options } = trpc.user.getSignInOptions.useQuery(undefined, { staleTime: Infinity });
   const { pending, start } = useSocialSignIn(callbackURL, onError);
   const [passkeyPending, setPasskeyPending] = useState(false);
   const cnMode = isGameCnExclusive(useGame());
-  const busy = pending !== null || passkeyPending;
+  const isPasskeyBusy = passkeyPending || passkeyVerifying;
+  const busy = pending !== null || isPasskeyBusy;
 
   const handlePasskey = async () => {
+    abortImmediatePasskey();
     onError(null);
     setPasskeyPending(true);
     try {
@@ -191,7 +198,7 @@ function SignInPanel({
           )}
           {options.passkey && (
             <Button size="lg" variant="outline" className="w-full font-semibold" disabled={busy} onClick={handlePasskey}>
-              {passkeyPending ? <Loader2 className="size-5 animate-spin" /> : <KeyRound className="size-5" />}
+              {isPasskeyBusy ? <Loader2 className="size-5 animate-spin" /> : <KeyRound className="size-5" />}
               {t("loginWithPasskey")}
             </Button>
           )}
@@ -397,7 +404,16 @@ function DevAnonymousSignIn({ callbackURL, onError }: { callbackURL: string; onE
   );
 }
 
-export function AuthDialog({ open, onOpenChange, mode, onModeChange, error, onErrorChange, callbackURL }: AuthDialogProps) {
+export function AuthDialog({
+  open,
+  onOpenChange,
+  mode,
+  onModeChange,
+  error,
+  onErrorChange,
+  callbackURL,
+  passkeyVerifying,
+}: AuthDialogProps) {
   const t = useTranslations("auth");
   const { brand } = useGame();
 
@@ -431,7 +447,12 @@ export function AuthDialog({ open, onOpenChange, mode, onModeChange, error, onEr
                 transition={getTransition({ duration: 0.18 })}
               >
                 {mode === "signin" ? (
-                  <SignInPanel callbackURL={callbackURL} onError={onErrorChange} onSwitch={() => switchTo("signup")} />
+                  <SignInPanel
+                    callbackURL={callbackURL}
+                    onError={onErrorChange}
+                    onSwitch={() => switchTo("signup")}
+                    passkeyVerifying={passkeyVerifying}
+                  />
                 ) : (
                   <SignUpPanel callbackURL={callbackURL} onError={onErrorChange} onSwitch={() => switchTo("signin")} />
                 )}
