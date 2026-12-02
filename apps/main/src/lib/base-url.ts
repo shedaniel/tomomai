@@ -75,6 +75,49 @@ export function stripSubdomains(baseUrl: string = resolveBaseUrl()): string {
   return labels.length < 2 ? hostname : labels.slice(-2).join(".");
 }
 
+function parseHostCandidate(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    return new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function isTrustedRequestHost(hostWithPort: string): boolean {
+  const normalized = hostWithPort.toLowerCase();
+  const hostname = normalized.replace(/:\d+$/, "");
+
+  const base = resolveBaseUrl();
+  const baseHost = parseHostCandidate(base);
+  if (baseHost && normalized === baseHost) return true;
+
+  const apex = stripSubdomains(base).toLowerCase();
+  if (apex !== "localhost" && !/^\d+\.\d+\.\d+\.\d+$/.test(apex) && !apex.startsWith("[")) {
+    if (hostname === apex || hostname.endsWith(`.${apex}`)) return true;
+  }
+
+  const envOrigins = [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    ...(process.env.TRUSTED_ORIGINS ?? "").split(","),
+    ...(process.env.PEER_ORIGINS ?? "").split(",").map((entry) => entry.replace(/^[^=]+=/, "")),
+  ];
+  for (const candidate of envOrigins) {
+    if (!candidate) continue;
+    const parsed = parseHostCandidate(candidate);
+    if (parsed && normalized === parsed) return true;
+  }
+
+  if (process.env.NODE_ENV !== "production" && (hostname === "localhost" || hostname === "127.0.0.1")) {
+    return true;
+  }
+
+  return false;
+}
+
 export function resolveBaseUrlFromHeaders(h: Headers | undefined | null): string {
   if (typeof window !== "undefined") {
     return window.location.origin.replace(/\/+$/, "");
@@ -87,15 +130,17 @@ export function resolveBaseUrlFromHeaders(h: Headers | undefined | null): string
   const host = h.get("host");
   const chosen = (xfHost ?? host ?? "").split(",")[0].trim();
 
-  // Whitelist-shaped sanity check — host headers are user-controlled and
-  // we don't want to render attacker-supplied hostnames into canonical URLs
-  // or OAuth redirect URIs. Only accept ASCII DNS-shaped values.
-  if (!/^[a-z0-9.-]+(:\d+)?$/i.test(chosen)) return resolveBaseUrl();
+  if (!/^[a-z0-9.-]+(:\d+)?$/i.test(chosen) || !isTrustedRequestHost(chosen)) {
+    return resolveBaseUrl();
+  }
 
-  const xfProto = h.get("x-forwarded-proto");
+  const rawProto = (h.get("x-forwarded-proto") ?? "").split(",")[0].trim().toLowerCase();
   const proto =
-    (xfProto ?? "").split(",")[0].trim() ||
-    (chosen.startsWith("localhost") || chosen.startsWith("127.") ? "http" : "https");
+    rawProto === "http" || rawProto === "https"
+      ? rawProto
+      : chosen.startsWith("localhost") || chosen.startsWith("127.")
+        ? "http"
+        : "https";
 
   return `${proto}://${chosen}`.replace(/\/+$/, "");
 }
