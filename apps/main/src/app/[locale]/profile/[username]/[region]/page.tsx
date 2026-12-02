@@ -12,7 +12,7 @@ import { defaultFlags } from "@/lib/flags";
 import { resolveBaseUrl } from "@/lib/base-url";
 import { getTranslations } from "next-intl/server";
 import { getLocale, setStaticLocale } from "@/i18n/locale-server";
-import { breadcrumbJsonLd, buildPageMetadata, localizePath } from "@/lib/seo";
+import { breadcrumbJsonLd, buildPageMetadata, localizePath, serializeJsonLd } from "@/lib/seo";
 import { safeDecodeURIComponent } from "@/lib/utils";
 import { getServerSession } from "@/lib/auth-server";
 
@@ -152,11 +152,11 @@ export default async function RegionProfilePage({ params }: RegionProfilePagePro
       <>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(profileJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(profileJsonLd) }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumb) }}
         />
         <ProfilePage
           profileData={profileData}

@@ -14,7 +14,7 @@ import { routing } from '@/i18n/routing';
 import type { Locale } from '@tomomai/i18n/locale';
 import { getThemeOrDefault, getThemeStyleProperties, themeNoFlashScript } from '@/lib/themes';
 import { resolveBaseUrl } from '@/lib/base-url';
-import { siteJsonLd } from '@/lib/seo';
+import { serializeJsonLd, siteJsonLd } from '@/lib/seo';
 import { SiteFooter } from '@/components/site-footer';
 import { PreMaintenanceBanner } from '@/components/pre-maintenance-banner';
 import { GameProvider } from '@/components/providers/game-provider';
@@ -102,7 +102,7 @@ export default async function LocaleLayout({ children, params }: Props) {
           <script
             key={i}
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(entry) }}
+            dangerouslySetInnerHTML={{ __html: serializeJsonLd(entry) }}
           />
         ))}
       </head>

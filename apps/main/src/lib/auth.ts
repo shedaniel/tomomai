@@ -664,16 +664,16 @@ export const auth = betterAuth({
         }
         if (bodyScope) {
           const requested = new Set(requestedScopes);
-          const granted = bodyScope.split(" ").filter(Boolean);
-          const extra = granted.filter((s) => !requested.has(s));
+          const grantedFromBody = bodyScope.split(" ").filter(Boolean);
+          const extra = grantedFromBody.filter((s) => !requested.has(s));
           if (extra.length > 0) {
             throw new APIError("BAD_REQUEST", {
               message: `scope must be a subset of the originally-requested scopes (extra: ${extra.join(", ")})`,
             });
           }
-          rejectInternalScopes(granted);
         }
         const granted = bodyScope ? bodyScope.split(" ").filter(Boolean) : requestedScopes;
+        rejectInternalScopes(granted);
         if (granted.some(isOfficialOnlyScope)) {
           const clientId = new URLSearchParams(rawQuery).get("client_id");
           const [client] = clientId

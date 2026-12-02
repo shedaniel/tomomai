@@ -38,13 +38,17 @@ const trustedFromEnv = (process.env.TRUSTED_ORIGINS ?? "")
   .map((s) => s.trim())
   .filter(Boolean);
 
+const devOrigins =
+  process.env.NODE_ENV === 'development'
+    ? ['http://localhost:3000', 'http://localhost:3001']
+    : [];
+
 // CORS configuration
 export const CORS_CONFIG = {
   allowedOrigins: [
     'https://maimai-charts.vercel.app',
-    'http://localhost:3000',
-    'http://localhost:3001',
-    process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+    ...devOrigins,
+    ...(process.env.NEXT_PUBLIC_APP_URL ? [process.env.NEXT_PUBLIC_APP_URL] : []),
     ...trustedFromEnv,
   ],
   allowedMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
