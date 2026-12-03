@@ -11,7 +11,9 @@
 
 export {
   isExpired,
+  verifyDiscordDeliveryToken,
   verifyRenderToken,
+  type DiscordDelivery,
   type RenderMessage,
   type VerifyResult,
 } from "@tomomai/render-token";
