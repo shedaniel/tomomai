@@ -4,7 +4,7 @@ import { cors } from 'hono/cors';
 
 import { logger } from './lib/logger';
 import { getRequestId, withLogContext } from './lib/request-logger';
-import { verifyRenderToken, isExpired, type RenderMessage } from './token';
+import { verifyRenderToken, verifyDiscordDeliveryToken, isExpired, type RenderMessage } from './token';
 import { renderOutcomeFor } from './routes/dispatch';
 import { outcomeToResponse } from './render-route';
 import { handleDiscordRender } from './routes/discord';
@@ -89,40 +89,35 @@ app.get('/img', async (c) => {
 });
 
 // Discord delivery: render and upload the interaction followup directly to
-// Discord (keeps the image bytes off Vercel). apps/main composes the message
-// body and passes the signed token.
+// Discord (keeps the image bytes off Vercel). apps/main signs the render token
+// and the Discord target together into one delivery token, so no target field
+// arrives unsigned and a user-facing /img token alone is not accepted here.
 app.post('/discord/render', async (c) => {
   const requestId = c.get('requestId');
 
-  let body: {
-    t?: string;
-    applicationId?: string;
-    interactionToken?: string;
-    payloadJson?: unknown;
-    filename?: string;
-  };
+  let body: { d?: unknown };
   try {
     body = await c.req.json();
   } catch {
     return c.json({ error: 'Invalid JSON body', requestId }, 400);
   }
-
-  const { t, applicationId, interactionToken, payloadJson, filename } = body;
-  if (!t || !applicationId || !interactionToken || !filename) {
-    return c.json({ error: 'Missing token / applicationId / interactionToken / filename', requestId }, 400);
+  if (typeof body?.d !== 'string' || !body.d) {
+    return c.json({ error: 'Missing delivery token', requestId }, 400);
   }
 
-  const decoded = verifyAndDecode(t, requestId);
+  const delivery = verifyDiscordDeliveryToken(body.d, SECRET);
+  if (!delivery.ok) {
+    logger.warn({ reason: delivery.reason }, 'Discord delivery token rejected');
+    return c.json({ error: `Invalid delivery token: ${delivery.reason}`, requestId }, 401);
+  }
+
+  const decoded = verifyAndDecode(delivery.delivery.renderToken, requestId);
   if (!decoded.ok) {
     return decoded.response;
   }
 
   try {
-    const result = await handleDiscordRender(
-      decoded.message,
-      { applicationId, interactionToken, payloadJson, filename },
-      requestId,
-    );
+    const result = await handleDiscordRender(decoded.message, delivery.delivery, requestId);
     return c.json(result.body, result.status as never);
   } catch (error) {
     logger.error({ err: error }, 'Discord render/upload failed');

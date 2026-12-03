@@ -1,15 +1,7 @@
 import { renderOutcomeFor } from './dispatch';
 import { uploadDiscordFollowup } from '../lib/discord-followup';
 import { logger } from '../lib/logger';
-import type { RenderMessage } from '@tomomai/render-token';
-
-export interface DiscordRenderRequest {
-  applicationId: string;
-  interactionToken: string;
-  /** The Discord message body (content/embeds/components) composed by apps/main. */
-  payloadJson: unknown;
-  filename: string;
-}
+import type { DiscordDelivery, RenderMessage } from '@tomomai/render-token';
 
 /**
  * Discord delivery: render the image for the decoded message, then upload it as
@@ -18,7 +10,7 @@ export interface DiscordRenderRequest {
  */
 export async function handleDiscordRender(
   message: RenderMessage,
-  req: DiscordRenderRequest,
+  req: DiscordDelivery,
   requestId: string,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const outcome = await renderOutcomeFor(message, { requestId, profile: false });
