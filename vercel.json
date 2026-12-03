@@ -1,6 +1,6 @@
 {
   "buildCommand": "pnpm --filter @tomomai/site build",
-  "installCommand": "pnpm install --filter @tomomai/site... --config.node-linker=hoisted",
+  "installCommand": "pnpm install --filter @tomomai/site...",
   "outputDirectory": "apps/main/.next",
   "framework": "nextjs",
   "crons": [
