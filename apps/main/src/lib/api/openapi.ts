@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { API_ERROR_CODES } from "./error-codes";
+import { API_ERROR_CODES, AUTH_UNAVAILABLE } from "./error-codes";
 import { API_SCOPES, isInternalScope, type ScopeKey } from "./scopes";
 import { getRegistry, isGameRoute, requiredScopes, routesByScope, type RouteSpec } from "./registry";
 import { errorResponse } from "./schemas";
@@ -115,6 +115,10 @@ function buildOperation(route: RouteSpec) {
   if (route.scope !== "public") {
     responses["401"] = errorRef("Missing API key");
     responses["403"] = errorRef("Invalid or expired token, or missing required scope");
+    responses["503"] = {
+      ...errorRef(`${AUTH_UNAVAILABLE}: The token cannot be verified right now. It is not revoked, so retry after Retry-After`),
+      headers: RETRY_AFTER,
+    };
   }
   if (isGameRoute(route)) {
     responses["400"] = errorRef(`Invalid game, region, path, or query parameter (${apiErrorCodes(400).join(" or ")})`);

@@ -5,6 +5,9 @@ import type { RouteErrorResponse } from "./registry";
 /** The error `code` of a 410 for a path that moved under `/api/v1/games/{game}`. */
 export const MOVED = "MOVED";
 
+/** The error `code` of a 503 when a keyed route cannot verify its token right now. */
+export const AUTH_UNAVAILABLE = "AUTH_UNAVAILABLE";
+
 // WRONG_SITE only answers admin catalog writes, which are not part of the public API.
 const GAME_ERRORS: { readonly [C in Exclude<GameErrorCode, "WRONG_SITE">]: string } = {
   UNKNOWN_GAME: "The path names no game the API serves.",
