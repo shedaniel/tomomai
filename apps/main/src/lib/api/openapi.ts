@@ -115,6 +115,10 @@ function buildOperation(route: RouteSpec) {
   if (route.scope !== "public") {
     responses["401"] = errorRef("Missing API key");
     responses["403"] = errorRef("Invalid or expired token, or missing required scope");
+    responses["503"] = {
+      ...errorRef(`Token verification temporarily unavailable (${apiErrorCodes(503).join(" or ")})`),
+      headers: RETRY_AFTER,
+    };
   }
   if (isGameRoute(route)) {
     responses["400"] = errorRef(`Invalid game, region, path, or query parameter (${apiErrorCodes(400).join(" or ")})`);
