@@ -28,6 +28,7 @@ import type { Enrichment, PersistedSnapshotContext, ScoreFetchContext } from "./
 const MINUTE_MS = 60 * 1000;
 const FETCH_TIMEOUT_MINUTES = 2;
 const STALE_SESSION_MINUTES = 3;
+const STALE_SESSION_MESSAGE = `Fetch timed out after ${STALE_SESSION_MINUTES} minutes`;
 const RATE_LIMIT = { fetches: 5, windowMinutes: 5 };
 
 type StartScoreFetchResult = {
@@ -74,6 +75,21 @@ async function markSession(id: bigint, outcome: SessionOutcome): Promise<void> {
   await db.update(fetchSessions).set({ ...outcome, completedAt: new Date() }).where(eq(fetchSessions.id, id));
 }
 
+/** Whether a pending session has outlived any live run, which aborts itself before this cutoff. */
+export function isStaleSession(startedAt: Date, now = Date.now()): boolean {
+  return now - startedAt.getTime() > STALE_SESSION_MINUTES * MINUTE_MS;
+}
+
+/** Fails a session still pending, returning its stored state, or null when it finished first. */
+async function expireSession(id: bigint) {
+  const [expired] = await db
+    .update(fetchSessions)
+    .set({ status: "failed", errorMessage: STALE_SESSION_MESSAGE, completedAt: new Date() })
+    .where(and(eq(fetchSessions.id, id), eq(fetchSessions.status, "pending")))
+    .returning({ status: fetchSessions.status, completedAt: fetchSessions.completedAt, errorMessage: fetchSessions.errorMessage });
+  return expired ?? null;
+}
+
 // Reports stored before difficulty and chart type became codes no longer parse, so they read as no report.
 function parseNotFoundScores(extraData: unknown): NotFoundScore[] | null {
   const parsed = sessionExtraDataSchema.safeParse(extraData);
@@ -118,8 +134,8 @@ async function admitFetch(userId: string, game: CanonicalGameId, region: Region)
   const pending = await db.select().from(fetchSessions).where(and(sameFetches, eq(fetchSessions.status, "pending")));
   let running = false;
   for (const session of pending) {
-    if (now - session.startedAt.getTime() > STALE_SESSION_MINUTES * MINUTE_MS) {
-      await markSession(session.id, { status: "failed", errorMessage: `Fetch timed out after ${STALE_SESSION_MINUTES} minutes` });
+    if (isStaleSession(session.startedAt, now)) {
+      await expireSession(session.id);
     } else {
       running = true;
     }
@@ -252,21 +268,25 @@ async function enrichSnapshot(enrich: Enrichment, context: PersistedSnapshotCont
   }
 }
 
+const statusColumns = {
+  rowId: fetchSessions.id,
+  id: fetchSessions.publicId,
+  status: fetchSessions.status,
+  startedAt: fetchSessions.startedAt,
+  completedAt: fetchSessions.completedAt,
+  errorMessage: fetchSessions.errorMessage,
+  statusStates: fetchSessions.statusStates,
+  extraData: fetchSessions.extraData,
+};
+
+/** The latest session, failing it first when its run died without settling it. */
 export async function getScoreFetchStatus(input: {
   userId: string;
   game: CanonicalGameId;
   region: Region;
 }): Promise<ScoreFetchStatusResult | null> {
-  const [session] = await db
-    .select({
-      id: fetchSessions.publicId,
-      status: fetchSessions.status,
-      startedAt: fetchSessions.startedAt,
-      completedAt: fetchSessions.completedAt,
-      errorMessage: fetchSessions.errorMessage,
-      statusStates: fetchSessions.statusStates,
-      extraData: fetchSessions.extraData,
-    })
+  let [session] = await db
+    .select(statusColumns)
     .from(fetchSessions)
     .where(and(
       eq(fetchSessions.userId, input.userId),
@@ -277,6 +297,15 @@ export async function getScoreFetchStatus(input: {
     .limit(1);
   if (!session) return null;
 
-  const { extraData, ...status } = session;
+  if (session.status === "pending" && isStaleSession(session.startedAt)) {
+    const expired = await expireSession(session.rowId);
+    if (expired) {
+      session = { ...session, ...expired };
+    } else {
+      [session] = await db.select(statusColumns).from(fetchSessions).where(eq(fetchSessions.id, session.rowId)).limit(1);
+    }
+  }
+
+  const { rowId: _rowId, extraData, ...status } = session;
   return { ...status, notFoundScores: parseNotFoundScores(extraData) };
 }
