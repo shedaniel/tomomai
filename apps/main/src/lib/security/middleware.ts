@@ -21,6 +21,8 @@ export async function securityMiddleware(request: NextRequest): Promise<NextResp
   // 2. Check rate limiting based on path
   const rateLimitResult = await checkRateLimiting(request, path);
   if (rateLimitResult.limited && rateLimitResult.response) {
+    // Without CORS headers a browser client cannot read this 429's Retry-After.
+    if (path.startsWith('/api/')) applyCorsHeaders(rateLimitResult.response, request);
     return rateLimitResult.response;
   }
 
@@ -148,10 +150,10 @@ function applyCorsHeaders(response: NextResponse, request: NextRequest): void {
     response.headers.set('Access-Control-Allow-Credentials', 'true');
   }
 
-  // Allow common methods and headers
-  response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
-  response.headers.set('Access-Control-Max-Age', '86400'); // 24 hours
+  response.headers.set('Access-Control-Allow-Methods', CORS_CONFIG.allowedMethods.join(', '));
+  response.headers.set('Access-Control-Allow-Headers', CORS_CONFIG.allowedHeaders.join(', '));
+  response.headers.set('Access-Control-Expose-Headers', CORS_CONFIG.exposedHeaders.join(', '));
+  response.headers.set('Access-Control-Max-Age', String(CORS_CONFIG.maxAge));
 }
 
 /**

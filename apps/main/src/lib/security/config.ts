@@ -59,6 +59,20 @@ export const CORS_CONFIG = {
     'X-Discord-User-ID',
     'X-CSRF-Token',
   ],
+  // Browsers hide non-safelisted response headers from scripts unless listed here.
+  exposedHeaders: [
+    'X-RateLimit-Limit',
+    'X-RateLimit-Remaining',
+    'X-RateLimit-Reset',
+    'X-RateLimit-User-Limit',
+    'X-RateLimit-User-Remaining',
+    'X-RateLimit-Cost',
+    'X-Quota-Limit',
+    'X-Quota-Remaining',
+    'X-Quota-Reset',
+    'Retry-After',
+    'x-request-id',
+  ],
   maxAge: 86400, // 24 hours
 };
 
