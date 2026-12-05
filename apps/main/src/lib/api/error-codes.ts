@@ -25,4 +25,10 @@ export const API_ERROR_CODES: readonly RouteErrorResponse[] = [
     description: GAME_ERRORS[code],
   })),
   { status: 410, code: MOVED, description: "The path moved under /api/v1/games/{game}. The body's location is the new path." },
+  {
+    status: 503,
+    code: AUTH_UNAVAILABLE,
+    description: "The token could not be verified right now. It is not revoked, so retry after Retry-After instead of signing the user out.",
+    retryAfter: true as const,
+  },
 ].toSorted((a, b) => a.status - b.status);
