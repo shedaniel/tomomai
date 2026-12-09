@@ -2,7 +2,7 @@ import { type NextRequest } from "next/server";
 import type { z } from "zod";
 import { createHash } from "crypto";
 import { auth } from "@/lib/auth";
-import { verifyAccessToken } from "better-auth/oauth2";
+import { verifyJwsAccessToken } from "better-auth/oauth2";
 import { API_SCOPES, isInternalScope, isOfficialOnlyScope, type ScopeKey, scopesToPermissions } from "@/lib/api/scopes";
 import { requiredScopes, type GameRouteSpec, type RouteScope, type RouteSpec } from "@/lib/api/registry";
 import { bindGameRoute, withApiRequest, type GameHandler, type RouteContext } from "@/lib/api/route";
@@ -13,6 +13,8 @@ import { oauthAccessToken, oauthClient, oauthConsent } from "@/lib/db/schema-pg"
 import { and, eq } from "drizzle-orm";
 import { apiKeyLimiter, apiUserLimiter } from "@/lib/security/redis-rate-limit";
 import { consumeMonthly, peekMonthly, refundMonthly } from "@/lib/api/quota";
+import { AUTH_UNAVAILABLE } from "@/lib/api/error-codes";
+import { logger } from "@/lib/logger";
 
 export interface ApiKeyInfo {
   userId: string;
@@ -63,6 +65,38 @@ async function activeJwtGrant(clientId: string, userId: string): Promise<{ offic
   return { official: isOfficialClient(row.metadata) };
 }
 
+const JWKS_TIMEOUT_MS = 5_000;
+const AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS = 5;
+
+/** Our own JWKS could not be read, so a JWT can be neither accepted nor refused. */
+class JwksUnavailableError extends Error {
+  override name = "JwksUnavailableError";
+}
+
+/**
+ * Fetches the JWKS for better-auth's verifier. Its own fetch reports a network failure as a TypeError,
+ * which it then treats as "not a JWT", so a JWKS outage would read as an invalid token.
+ */
+function jwksFetcher(jwksUrl: string) {
+  return async () => {
+    let res: Response;
+    try {
+      res = await fetch(jwksUrl, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(JWKS_TIMEOUT_MS),
+      });
+    } catch (cause) {
+      throw new JwksUnavailableError("JWKS fetch failed", { cause });
+    }
+    if (!res.ok) throw new JwksUnavailableError(`JWKS fetch answered ${res.status}`);
+    const body: unknown = await res.json().catch(() => null);
+    if (!body || typeof body !== "object" || !Array.isArray((body as { keys?: unknown }).keys)) {
+      throw new JwksUnavailableError("JWKS response has no keys");
+    }
+    return body as { keys: JsonWebKey[] };
+  };
+}
+
 /**
  * Every valid token holds `ready`, as every API key does, whether or not the app requested it.
  * Internal scopes are dropped, so a client stored with one before they were barred still cannot use it.
@@ -84,29 +118,29 @@ async function verifyOAuthToken(
     const baseUrl =
       process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? resolveBaseUrl();
     const issuer = `${baseUrl}/api/auth`;
+    let payload: Awaited<ReturnType<typeof verifyJwsAccessToken>> | null = null;
     try {
-      const payload = await verifyAccessToken(token, {
-        jwksUrl: `${issuer}/jwks`,
+      payload = await verifyJwsAccessToken(token, {
+        jwksFetch: jwksFetcher(`${issuer}/jwks`),
         verifyOptions: { issuer, audience: baseUrl },
-        scopes: tokenScopes as string[],
       });
-      const clientId = typeof payload.azp === "string" ? payload.azp : null;
-      if (payload.sub && clientId) {
-        const grant = await activeJwtGrant(clientId, payload.sub);
-        if (!grant || (needsOfficial && !grant.official)) return null;
-        const scopeList = (typeof payload.scope === "string" ? payload.scope : "")
-          .split(" ")
-          .filter(Boolean);
-        return {
-          userId: payload.sub,
-          keyId: jwtSurrogateId(token),
-          permissions: oauthPermissions(scopeList),
-          name: null,
-          expiresAt: payload.exp ? new Date(payload.exp * 1000) : null,
-        };
-      }
-    } catch {
-      // Fall through to opaque lookup.
+    } catch (err) {
+      if (err instanceof JwksUnavailableError) throw err;
+      // Bad signature, expiry or claims: not a JWT we issued, so try it as an opaque token.
+    }
+    const clientId = typeof payload?.azp === "string" ? payload.azp : null;
+    if (payload?.sub && clientId) {
+      const scopeList = (typeof payload.scope === "string" ? payload.scope : "").split(" ").filter(Boolean);
+      if (tokenScopes.some((s) => !scopeList.includes(s))) return null;
+      const grant = await activeJwtGrant(clientId, payload.sub);
+      if (!grant || (needsOfficial && !grant.official)) return null;
+      return {
+        userId: payload.sub,
+        keyId: jwtSurrogateId(token),
+        permissions: oauthPermissions(scopeList),
+        name: null,
+        expiresAt: payload.exp ? new Date(payload.exp * 1000) : null,
+      };
     }
   }
 
@@ -206,7 +240,17 @@ async function authenticate(req: NextRequest, scopes: ScopeKey[]): Promise<ApiKe
   }
 
   if (!rawKey.startsWith("tmk_")) {
-    const key = await verifyOAuthToken(rawKey, scopes);
+    let key: ApiKeyInfo | null;
+    try {
+      key = await verifyOAuthToken(rawKey, scopes);
+    } catch (err) {
+      if (!(err instanceof JwksUnavailableError)) throw err;
+      logger.error({ err }, "JWKS unavailable, cannot verify access token");
+      return Response.json(
+        { error: "Token verification is temporarily unavailable", code: AUTH_UNAVAILABLE },
+        { status: 503, headers: { "Retry-After": String(AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS) } },
+      );
+    }
     return key ?? Response.json({ error: "Invalid or expired token" }, { status: 403 });
   }
 
