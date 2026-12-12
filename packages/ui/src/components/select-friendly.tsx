@@ -115,7 +115,7 @@ function SelectTrigger({ className, children, variant, size, ...props }: SelectT
           aria-haspopup="dialog"
           aria-expanded="false"
           className={cn(
-            "flex items-center justify-between rounded-md border border-input bg-card",
+            "flex items-center justify-between rounded-full border border-input bg-card",
             className
           )}
           {...props}

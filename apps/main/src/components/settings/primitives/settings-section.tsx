@@ -10,5 +10,5 @@ export function SettingsSection({
   className?: string;
   children: ReactNode;
 }) {
-  return <div className={cn(divider && "mt-6 border-t pt-6", className)}>{children}</div>;
+  return <div className={cn(divider && "mt-7 border-t pt-7", className)}>{children}</div>;
 }

@@ -80,7 +80,7 @@ function SnapshotSelector({
 
   return (
     <Select value={selectedSnapshot || undefined} onValueChange={onSnapshotChange}>
-      <SelectTrigger className="flex-1 min-w-0 h-10">
+      <SelectTrigger aria-label={t('dataBanner.dataSnapshot')} className="flex-1 min-w-0 h-10">
         <SelectValue placeholder={t('dataBanner.selectSnapshot')} className="overflow-hidden">
           {selectedSnapshotData ? (
             <div className="flex flex-col items-start min-w-0 gap-0.5">
@@ -376,7 +376,7 @@ export function DataBanner({
           <div className="flex items-center gap-x-4">
             <div className="flex items-center gap-x-2">
               <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="text-sm font-medium whitespace-nowrap">{t('dataBanner.dataSnapshot')}</span>
+              <span className="text-sm font-medium whitespace-nowrap max-xs:sr-only">{t('dataBanner.dataSnapshot')}</span>
             </div>
 
             {hasSnapshots ? (

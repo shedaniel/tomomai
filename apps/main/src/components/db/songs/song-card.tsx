@@ -1,16 +1,15 @@
 "use client";
 
-import { motion } from "motion/react";
-import { Link } from "@/i18n/navigation"
+import { motion, useReducedMotion } from "motion/react";
+import { Link } from "@/i18n/navigation";
 
 import { cn } from "@/lib/utils";
 import { CoverImage } from "@/components/cover-image";
-import { ChartLevel } from "@/components/games/chart-level";
+import { SongLevels, useJacketRing } from "./song-levels";
 import { ChartTypeBadge } from "@/components/games/chart-type-badge";
 import { UniqueSong } from "./types";
 import { useGame } from "@/components/providers/game-provider";
 import { codeOf } from "@/lib/games/codes";
-import { getGameDifficulty, getGameChartType } from "@/lib/games/presentation";
 
 interface SongCardProps {
   song: UniqueSong;
@@ -25,58 +24,21 @@ export function SongCard({ song, index, isSelected, onSelect, disableInitialAnim
   const game = useGame().id;
   const href = `/db/songs/${encodeURIComponent(song.slug)}`;
 
+  const reducedMotion = useReducedMotion();
+  const singleDiff = song.difficulties.length === 1 ? song.difficulties[0] : null;
+  const typeCode = codeOf(game, "chartType", song.type);
+  const ring = useJacketRing(typeCode, singleDiff);
+
   const handleClick = (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     e.preventDefault();
     onSelect(song);
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    const card = e.currentTarget;
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-
-    const percentX = (x - centerX) / centerX;
-    const percentY = -((y - centerY) / centerY);
-
-    card.style.transform = `perspective(1000px) rotateY(${percentX * 6}deg) rotateX(${percentY * 6}deg) scale3d(1.02, 1.02, 1.02)`;
-
-    const glow = card.querySelector('.song-card-glow') as HTMLElement;
-    if (glow) {
-      glow.style.opacity = '1';
-      glow.style.background = `
-        radial-gradient(
-          circle at ${x}px ${y}px,
-          rgba(255, 255, 255, 0.2),
-          rgba(255, 255, 255, 0.1),
-          transparent
-        )
-      `;
-    }
-  };
-
-  const handleMouseLeave = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    const card = e.currentTarget;
-    card.style.transform = 'perspective(1000px) rotateY(0deg) rotateX(0deg) scale3d(1, 1, 1)';
-
-    const glow = card.querySelector('.song-card-glow') as HTMLElement;
-    if (glow) {
-      glow.style.opacity = '0';
-    }
-  };
-
-  const isSingleDifficulty = song.difficulties.length === 1;
-  const singleDiff = isSingleDifficulty ? song.difficulties[0] : null;
-  const typeCode = codeOf(game, "chartType", song.type);
-  const chartType = getGameChartType(game, typeCode);
-  const difficultyCode = singleDiff ? codeOf(game, "difficulty", singleDiff.difficulty) : null;
-
   return (
     <motion.div
-      initial={disableInitialAnimation ? false : { opacity: 0, y: 20 }}
+      className="min-w-0"
+      initial={disableInitialAnimation || reducedMotion ? false : { opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
         duration: 0.4,
@@ -89,54 +51,31 @@ export function SongCard({ song, index, isSelected, onSelect, disableInitialAnim
         href={href}
         prefetch={false}
         onClick={handleClick}
-        className={cn(
-          "block relative rounded-md overflow-hidden cursor-pointer ring-2 transition-all duration-300 ease-out",
-          difficultyCode === null ? chartType.classes.ring : getGameDifficulty(game, difficultyCode).classes.ring,
-          isSelected && "ring-4 ring-violet-500"
-        )}
-        style={{ aspectRatio: '1/1', transformStyle: 'preserve-3d', transform: 'perspective(1000px)' }}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
+        aria-current={isSelected ? "page" : undefined}
+        className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
       >
-        <CoverImage
-          coverUrl={song.cover}
-          alt={song.songName}
-          fill
-          className="object-cover"
-          loading="lazy"
-          sizes="(min-width: 1280px) 12.5vw, (min-width: 1024px) 14.3vw, (min-width: 768px) 16.7vw, (min-width: 640px) 20vw, (min-width: 475px) 25vw, 33.3vw"
-        />
-
-        {/* Dark overlay */}
-        <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/40 to-transparent rounded-md overflow-hidden" />
-
-        {/* Type Badge */}
-        <div className="absolute top-2 left-2 z-10">
-          <ChartTypeBadge typeCode={typeCode} size="xs" />
+        <div className={cn(
+          "relative aspect-square overflow-hidden rounded-[12%] bg-muted shadow-sm ring-2 ring-offset-2 ring-offset-background group-hover:shadow-md",
+          ring,
+          isSelected && "outline-2 outline-offset-[6px] outline-primary"
+        )}>
+          <CoverImage
+            coverUrl={song.cover}
+            alt=""
+            fill
+            className="object-cover"
+            loading="lazy"
+            sizes="(min-width: 1280px) 195px, (min-width: 1024px) 19vw, (min-width: 768px) 24vw, (min-width: 520px) 32vw, 48vw"
+          />
         </div>
-
-        {/* Difficulty Badge (only if single difficulty) */}
-        {singleDiff && difficultyCode !== null && (
-          <div className={cn(
-            "absolute top-[-2px] right-[-2px] pl-1.75 pr-3 py-0.75 rounded-tr-md rounded-bl-[8px] overflow-hidden text-[10px] font-semibold text-white z-10",
-            getGameDifficulty(game, difficultyCode).classes.cardBadge,
-          )}>
-            <ChartLevel chart={singleDiff} />
-          </div>
-        )}
-
-        {/* Glow Effect */}
-        <div className="song-card-glow absolute inset-[-2px] opacity-0 transition-opacity duration-300 pointer-events-none rounded-md overflow-hidden" />
-
-        {/* Song Info */}
-        <div className="absolute bottom-0 left-0 right-0 p-2.5 text-white">
-          <h2 className="text-sm font-semibold truncate mb-0.5 drop-shadow-md">
+        <div className="mt-2.5 flex items-center gap-1.5">
+          <h2 className="truncate text-sm font-semibold tracking-tight group-hover:text-primary sm:text-base" title={song.songName}>
             {song.songName}
           </h2>
-          <p className="text-[11px] text-white/80 truncate drop-shadow-md">
-            {song.artist}
-          </p>
+          <ChartTypeBadge typeCode={typeCode} className="shrink-0" />
         </div>
+        <p className="truncate text-xs text-muted-foreground sm:text-sm" title={song.artist}>{song.artist}</p>
+        <SongLevels charts={song.difficulties} className="mt-2 [&>span]:flex-1" />
       </Link>
     </motion.div>
   );

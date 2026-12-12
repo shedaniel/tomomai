@@ -1,14 +1,14 @@
 "use client";
 
+import { Expand } from "@/components/animate-ui/primitives/effects/expand";
 import { useGame } from "@/components/providers/game-provider";
 import { supportsGameFeature } from "@/lib/games/frontend";
 import { getPlayerRankings, type GameSnapshotData } from "@/lib/games/player-view";
 import { getGameRankingBuckets } from "@/lib/games/presentation";
-import { LayoutGrid, LayoutList, Menu, Search } from "lucide-react";
+import { ChartColumn, ChevronDown, LayoutGrid, LayoutList, Search, Table2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { useCallback, useMemo, useState } from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@tomomai/ui/select-friendly";
+import { useMemo, useState } from "react";
 import { Input } from "@tomomai/ui";
 import { motion, AnimatePresence } from "motion/react";
 import { getTransition } from "@/lib/animation-constants";
@@ -28,7 +28,11 @@ type Rankings = {
   oldRemaining: RatedScore[];
 };
 
-const PAGE_SIZE = 50;
+const DISPLAY_MODES = [
+  { id: "grid", Icon: LayoutGrid },
+  { id: "list", Icon: LayoutList },
+  { id: "compact", Icon: Table2 },
+] as const;
 
 function useRankingBuckets() {
   const game = useGame().id;
@@ -42,72 +46,33 @@ function SongsList({ newBest, oldBest, newRemaining, oldRemaining, displayMode, 
 }) {
   const t = useTranslations();
   const buckets = useRankingBuckets();
-  const [visibleNewBest, setVisibleNewBest] = useState(Math.min(PAGE_SIZE, newBest.length));
-  const [visibleOldBest, setVisibleOldBest] = useState(Math.min(PAGE_SIZE, oldBest.length));
-  const [visibleNewRemaining, setVisibleNewRemaining] = useState(Math.min(PAGE_SIZE, newRemaining.length));
-  const [visibleOldRemaining, setVisibleOldRemaining] = useState(Math.min(PAGE_SIZE, oldRemaining.length));
-
-  const loadMoreNewBest = useCallback(() => {
-    setVisibleNewBest(prev => Math.min(prev + PAGE_SIZE, newBest.length));
-  }, [newBest.length]);
-
-  const loadMoreOldBest = useCallback(() => {
-    setVisibleOldBest(prev => Math.min(prev + PAGE_SIZE, oldBest.length));
-  }, [oldBest.length]);
-
-  const loadMoreNewRemaining = useCallback(() => {
-    setVisibleNewRemaining(prev => Math.min(prev + PAGE_SIZE, newRemaining.length));
-  }, [newRemaining.length]);
-
-  const loadMoreOldRemaining = useCallback(() => {
-    setVisibleOldRemaining(prev => Math.min(prev + PAGE_SIZE, oldRemaining.length));
-  }, [oldRemaining.length]);
-
+  const groups = [
+    { title: buckets[0].title, songs: newBest, size: buckets[0].size },
+    { title: buckets[1].title, songs: oldBest, size: buckets[1].size },
+    { title: t("dataContent.newSongs"), songs: newRemaining },
+    { title: t("dataContent.oldSongs"), songs: oldRemaining },
+  ];
   return (
-    <div className="space-y-6">
-      <SongSection
-        title={buckets[0].title}
-        songs={newBest}
-        count={`${newBest.length}/${buckets[0].size}`}
-        ranked
-        displayMode={displayMode}
-        visibleCount={visibleNewBest}
-        onLoadMore={loadMoreNewBest}
-        percentileMap={percentileMap}
-      />
-      <SongSection
-        title={buckets[1].title}
-        songs={oldBest}
-        count={`${oldBest.length}/${buckets[1].size}`}
-        ranked
-        displayMode={displayMode}
-        visibleCount={visibleOldBest}
-        onLoadMore={loadMoreOldBest}
-        percentileMap={percentileMap}
-      />
-      <SongSection
-        title={t('dataContent.newSongs')}
-        songs={newRemaining}
-        count={newRemaining.length > 0 ? `${newRemaining.length}` : undefined}
-        displayMode={displayMode}
-        visibleCount={visibleNewRemaining}
-        onLoadMore={loadMoreNewRemaining}
-        percentileMap={percentileMap}
-      />
-      <SongSection
-        title={t('dataContent.oldSongs')}
-        songs={oldRemaining}
-        count={oldRemaining.length > 0 ? `${oldRemaining.length}` : undefined}
-        displayMode={displayMode}
-        visibleCount={visibleOldRemaining}
-        onLoadMore={loadMoreOldRemaining}
-        percentileMap={percentileMap}
-      />
+    <div className="min-w-0 space-y-6">
+      {groups.map(({ title, songs, size }) => (
+        <SongSection
+          key={title}
+          title={title}
+          songs={songs}
+          count={size ? `${songs.length}/${size}` : String(songs.length)}
+          ranked={!!size}
+          displayMode={displayMode}
+          percentileMap={percentileMap}
+        />
+      ))}
     </div>
   );
 }
 
-function SongsGrid({ newBest, oldBest, newRemaining, oldRemaining, percentileMap }: Rankings & { percentileMap?: PercentileMap }) {
+function SongsGrid({ newBest, oldBest, newRemaining, oldRemaining, percentileMap, onShowList }: Rankings & {
+  percentileMap?: PercentileMap;
+  onShowList: () => void;
+}) {
   const t = useTranslations();
   const buckets = useRankingBuckets();
   return (
@@ -125,22 +90,67 @@ function SongsGrid({ newBest, oldBest, newRemaining, oldRemaining, percentileMap
         percentileMap={percentileMap}
       />
       {(newRemaining.length > 0 || oldRemaining.length > 0) && (
-        <div className="text-center text-sm text-muted-foreground mt-10 mb-4">
-          {t('dataContent.switchToListForAllSongs')}
-        </div>
+        <button
+          type="button"
+          onClick={onShowList}
+          className="mx-auto flex items-center justify-center gap-2 py-3 text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          <LayoutList className="size-4 shrink-0" aria-hidden />
+          {t("dataContent.switchToListForAllSongs")}
+        </button>
       )}
+    </div>
+  );
+}
+
+function SongsHeader({ count, newBest, oldBest }: Pick<Rankings, "newBest" | "oldBest"> & { count: number }) {
+  const game = useGame();
+  const t = useTranslations();
+  const buckets = useRankingBuckets();
+  const [showDistribution, setShowDistribution] = useState(false);
+  // Mounting both Recharts trees during expansion can block the opening frames.
+  const [chartsReady, setChartsReady] = useState(false);
+  const hasDistribution = supportsGameFeature(game, "rating-distribution") && newBest.length + oldBest.length > 0;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="text-xl font-bold tracking-tight @md:text-2xl">
+          {t("dataContent.songs", { count })}
+        </h2>
+        {hasDistribution && (
+          <button
+            type="button"
+            aria-expanded={showDistribution}
+            onClick={() => {
+              setChartsReady(false);
+              setShowDistribution(open => !open);
+            }}
+            className="group flex min-h-9 items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-primary @md:text-sm"
+          >
+            <ChartColumn className="size-4 text-primary" aria-hidden />
+            {t("db.stats.ratingDistribution")}
+            <ChevronDown className="size-4 motion-safe:transition-transform motion-safe:duration-200 group-aria-expanded:rotate-180" aria-hidden />
+          </button>
+        )}
+      </div>
+      <Expand open={hasDistribution && showDistribution} onExpanded={() => setChartsReady(true)}>
+        <div className="grid gap-4 pt-5 @xl:grid-cols-2">
+          <RatingDistributionChart ready={chartsReady} scores={newBest} title={buckets[0].title} />
+          <RatingDistributionChart ready={chartsReady} scores={oldBest} title={buckets[1].title} />
+        </div>
+      </Expand>
     </div>
   );
 }
 
 export function SongsCard({ selectedSnapshotData, flags }: { selectedSnapshotData: GameSnapshotData; flags?: Flags }) {
   const t = useTranslations();
-  const [displayMode, setDisplayMode] = useState<"list" | "grid" | "compact">("grid");
+  const [displayMode, setDisplayMode] = useState<"list" | "grid" | "compact">("list");
   const [searchQuery, setSearchQuery] = useState("");
 
   const frontendGame = useGame();
   const game = frontendGame.id;
-  const buckets = useRankingBuckets();
   const { songs, snapshot } = selectedSnapshotData;
 
   const rankings: Rankings = useMemo(() => {
@@ -189,82 +199,60 @@ export function SongsCard({ selectedSnapshotData, flags }: { selectedSnapshotDat
     };
   }, [searchHits, rankings]);
 
+  const hasResults = Object.values(filteredRankings).some(group => group.length > 0);
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">{t('dataContent.songs', { count: songs.length })}</h2>
-        <Select value={displayMode} onValueChange={(value) => setDisplayMode(value as "list" | "grid" | "compact")}>
-          <SelectTrigger className="w-40 h-8">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="grid">
-              <div className="flex items-center gap-2">
-                <LayoutGrid className="h-4 w-4" />
-                <span>{t('dataContent.displayModes.grid')}</span>
-              </div>
-            </SelectItem>
-            <SelectItem value="list">
-              <div className="flex items-center gap-2">
-                <LayoutList className="h-4 w-4" />
-                <span>{t('dataContent.displayModes.list')}</span>
-              </div>
-            </SelectItem>
-            <SelectItem value="compact">
-              <div className="flex items-center gap-2">
-                <Menu className="h-4 w-4" />
-                <span>{t('dataContent.displayModes.compact')}</span>
-              </div>
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <div>
-        <div className="space-y-6">
-          {supportsGameFeature(frontendGame, "rating-distribution") && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <RatingDistributionChart scores={newBest} title={buckets[0].title} />
-              <RatingDistributionChart scores={oldBest} title={buckets[1].title} />
-            </div>
-          )}
-
-          {/* Search Field */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder={t('dataContent.searchPlaceholder')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
-            />
-          </div>
-
-          <AnimatePresence mode="wait">
-            {displayMode === "grid" ? (
-              <motion.div
-                key="grid"
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={getTransition({ duration: 0.3, ease: [0.4, 0, 0.2, 1] })}
-              >
-                <SongsGrid {...filteredRankings} percentileMap={percentileMap} />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="list"
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={getTransition({ duration: 0.3, ease: [0.4, 0, 0.2, 1] })}
-              >
-                <SongsList {...filteredRankings} displayMode={displayMode} percentileMap={percentileMap} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+    <div className="@container space-y-5">
+      <SongsHeader count={songs.length} newBest={newBest} oldBest={oldBest} />
+      <div className="flex items-center gap-2 @md:gap-4">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            type="search"
+            aria-label={t("dataContent.searchPlaceholder")}
+            placeholder={t("dataContent.searchPlaceholder")}
+            value={searchQuery}
+            onChange={event => setSearchQuery(event.target.value)}
+            className="h-10 pl-9"
+          />
+        </div>
+        <div className="flex shrink-0 rounded-full bg-muted p-1">
+          {DISPLAY_MODES.map(({ id, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={displayMode === id}
+              title={t(`dataContent.displayModes.${id}`)}
+              onClick={() => setDisplayMode(id)}
+              className="flex h-8 min-w-9 items-center justify-center gap-1.5 rounded-full text-sm font-medium text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground @2xl:px-3"
+            >
+              <Icon className="size-4" aria-hidden />
+              <span className="sr-only @2xl:not-sr-only">{t(`dataContent.displayModes.${id}`)}</span>
+            </button>
+          ))}
         </div>
       </div>
+
+      {!hasResults && (
+        <p role="status" className="py-8 text-center text-sm text-muted-foreground">
+          {t(searchQuery.trim() ? "db.songs.noSongsFound" : "db.songs.noSongsAvailable")}
+        </p>
+      )}
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={displayMode}
+          initial={{ opacity: 0, x: 10 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -10 }}
+          transition={getTransition({ duration: 0.2, ease: [0.4, 0, 0.2, 1] })}
+        >
+          {displayMode === "grid" ? (
+            <SongsGrid {...filteredRankings} percentileMap={percentileMap} onShowList={() => setDisplayMode("list")} />
+          ) : (
+            <SongsList {...filteredRankings} displayMode={displayMode} percentileMap={percentileMap} />
+          )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

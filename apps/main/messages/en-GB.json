@@ -782,6 +782,11 @@
       "exporting": "Exporting..."
     },
     "exportImageCard": {
+      "download": "Download",
+      "refresh": "Refresh",
+      "refreshFast": "Refresh (Fast)",
+      "previewError": "Couldn’t load the image. Refresh to try again.",
+      "downloadError": "Couldn’t download the image. Please try again.",
       "profileImage": "Profile Image",
       "lastCredit": "Last Credit",
       "dailyPlays": "Daily Plays",
@@ -857,6 +862,16 @@
     }
   },
   "recentPlays": {
+    "allPlays": "All plays",
+    "ratingGains": "Rating gains",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "playCount": "{count, plural, one {# play} other {# plays}}",
+    "creditCount": "{count, plural, one {# credit} other {# credits}}",
+    "credit": "Credit",
+    "newCharts": "New charts",
+    "oldCharts": "Old charts",
+    "loadMore": "Load more",
     "title": "Recent Plays",
     "noPlays": "No recent plays found",
     "notFetched": "Not fetched",

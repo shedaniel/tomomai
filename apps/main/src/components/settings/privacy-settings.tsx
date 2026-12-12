@@ -1,5 +1,6 @@
 "use client";
 
+import { Expand } from "@/components/animate-ui/primitives/effects/expand";
 import { Button, Label } from "@tomomai/ui";
 import {
   Select,
@@ -146,7 +147,7 @@ function PrivacyFields() {
       />
 
 
-      {effectivePublishProfile && (
+      <Expand open={effectivePublishProfile}>
         <div className="grid gap-4 pl-4 border-l-2 border-muted">
           {game.regions.length > 1 && (
             <SettingsField
@@ -205,7 +206,7 @@ function PrivacyFields() {
             </SettingsField>
           )}
         </div>
-      )}
+      </Expand>
     </div>
   );
 }

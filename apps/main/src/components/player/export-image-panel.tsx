@@ -2,8 +2,9 @@
 
 import { Button } from "@tomomai/ui";
 import { usePresentation } from "@/components/providers/game-provider";
-import { Download, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Download, ImageOff, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 export interface ImagePanelProps {
   imageUrl: string;
@@ -26,16 +27,19 @@ export function ImagePanel({
   onRefreshProfile,
   onLoad,
 }: ImagePanelProps) {
+  const t = useTranslations("dataContent.exportImageCard");
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const imageId = `${imageKey}:${imageUrl}`;
+  const failed = failedImage === imageId;
   const [downloading, setDownloading] = useState(false);
   const [naturalRatio, setNaturalRatio] = useState<number | null>(null);
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
   const isDev = process.env.NODE_ENV === 'development';
   const { imageSize } = usePresentation();
 
   const ratio = naturalRatio ?? imageSize.width / imageSize.height;
 
   const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    setFailedImage(null);
     const img = e.currentTarget;
     if (img.naturalWidth > 0 && img.naturalHeight > 0) {
       setNaturalRatio(img.naturalWidth / img.naturalHeight);
@@ -57,7 +61,7 @@ export function ImagePanel({
 
       const link = document.createElement('a');
       link.href = url;
-      link.download = fileName;
+      link.download = blob.type === "image/webp" ? fileName.replace(/\.png$/i, ".webp") : fileName;
       document.body.appendChild(link);
       link.click();
 
@@ -65,7 +69,7 @@ export function ImagePanel({
       window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Failed to download image:', error);
-      alert('Failed to download image. Please try again.');
+      alert(t("downloadError"));
     } finally {
       setDownloading(false);
     }
@@ -74,39 +78,45 @@ export function ImagePanel({
   return (
     <div className="flex flex-col items-center space-y-4 w-full min-w-0 mx-auto">
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <Button onClick={handleDownload} disabled={hydrated && (downloading || isLoading)} size="sm" className="flex items-center gap-2">
+        <Button onClick={handleDownload} disabled={downloading || isLoading || failed} size="sm" className="flex items-center gap-2">
           {downloading ? (
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
           ) : (
             <Download className="h-4 w-4" />
           )}
-          Download
+          {t("download")}
         </Button>
         <Button onClick={onRefresh} variant="outline" size="sm" className="flex items-center gap-2">
           <RefreshCw className="h-4 w-4" />
-          Refresh
+          {t("refresh")}
         </Button>
         {isDev && onRefreshFast && (
           <Button onClick={onRefreshFast} variant="outline" size="sm" className="flex items-center gap-2">
             <RefreshCw className="h-4 w-4" />
-            Refresh (Fast)
+            {t("refreshFast")}
           </Button>
         )}
         {isDev && onRefreshProfile && (
           <Button onClick={onRefreshProfile} variant="outline" size="sm" className="flex items-center gap-2">
             <RefreshCw className="h-4 w-4" />
-            Profile
+            {t("profileImage")}
           </Button>
         )}
       </div>
       <div
-        className="border rounded-xl overflow-hidden shadow-sm relative"
+        className="relative overflow-hidden rounded-lg border bg-card shadow-sm"
         style={{
-          aspectRatio: ratio,
+          aspectRatio: failed ? undefined : ratio,
           width: `min(100%, calc(80vh * ${ratio}))`,
         }}
       >
-        {isLoading && (
+        {failed && (
+          <div role="alert" className="flex min-h-48 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+            <ImageOff className="size-6 text-primary" />
+            {t("previewError")}
+          </div>
+        )}
+        {isLoading && !failed && (
           <div className="absolute inset-0 bg-muted animate-pulse">
             <div
               className="absolute inset-0 bg-gradient-to-r from-transparent via-muted-foreground/30 to-transparent animate-shimmer"
@@ -122,11 +132,12 @@ export function ImagePanel({
           src={imageUrl}
           alt={fileName}
           onLoad={handleImageLoad}
-          className={isLoading ? 'opacity-0' : 'opacity-100 transition-opacity duration-600'}
+          onError={() => setFailedImage(imageId)}
+          className={isLoading ? 'opacity-0' : 'opacity-100 motion-safe:transition-opacity motion-safe:duration-200'}
           style={{
             width: '100%',
             height: '100%',
-            display: 'block',
+            display: failed ? 'none' : 'block',
           }}
         />
       </div>

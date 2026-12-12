@@ -847,6 +847,11 @@
       "exporting": "导出中..."
     },
     "exportImageCard": {
+      "download": "下载",
+      "refresh": "刷新",
+      "refreshFast": "快速刷新",
+      "previewError": "无法加载图片，请刷新重试。",
+      "downloadError": "无法下载图片，请重试。",
       "profileImage": "主页图片",
       "lastCredit": "最近一次游玩",
       "dailyPlays": "每日游玩",
@@ -922,6 +927,16 @@
     }
   },
   "recentPlays": {
+    "allPlays": "全部游玩",
+    "ratingGains": "Rating 提升",
+    "today": "今天",
+    "yesterday": "昨天",
+    "playCount": "{count} 首",
+    "creditCount": "{count} 局",
+    "credit": "单局",
+    "newCharts": "新谱面",
+    "oldCharts": "旧谱面",
+    "loadMore": "加载更多",
     "title": "最近游玩",
     "noPlays": "未找到最近游玩记录",
     "notFetched": "尚未获取",

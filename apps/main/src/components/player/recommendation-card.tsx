@@ -1,30 +1,30 @@
 "use client";
 
 import { useGame, usePresentation } from "@/components/providers/game-provider";
-import { GAME_UI } from "@/components/games/registry";
+import { useSongDetail } from "@/components/db/songs/song-detail-provider";
+import { ScoreComparison } from "./songs/score-comparison";
 import { supportsGameFeature } from "@/lib/games/frontend";
 import type { GameSnapshotData } from "@/lib/games/player-view";
-import { formatGameScore, formatGameScoreDelta, formatGameRating, formatGameLevel, getGameDifficulty, getGameChartType, getGameRankingBuckets } from "@/lib/games/presentation";
+import { formatGameScore, formatGameScoreDelta, formatGameRating, getGameDifficulty, getGameRankingBuckets } from "@/lib/games/presentation";
 import { rateScores, sortByRating } from "@/lib/games/ranking";
-import { formatRecommendationTarget, type RecommendationChart, type RecommendationData, type UnplayedRecommendationData } from "@/lib/games/recommendations";
-import { getGame } from "@/lib/games/registry";
+import { formatRecommendationTarget, type RecommendationData, type UnplayedRecommendationData } from "@/lib/games/recommendations";
 import type { Region } from "@/lib/games/ids";
 import { cn } from "@/lib/utils";
-import { Award, Calendar, Disc3, Filter, Hash, Heart, Layers, Target, Users, Zap } from "lucide-react";
+import { Award, Calendar, Disc3, Filter, Hash, Heart, Layers, Target, Users, TrendingUp } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
+import { ChartMeta } from "@/components/games/chart-meta";
 import { CoverImage } from "@/components/cover-image";
-import { createContext, memo, useContext, useState, useCallback, useMemo, type ReactNode } from "react";
+import { createContext, memo, useContext, useState, useCallback, useMemo } from "react";
 import { Select, SelectContent, SelectTrigger, SelectItem, SelectValue } from "@tomomai/ui/select-friendly";
 import type { Flags } from "@/lib/flags";
-import { Button, TooltipFriendly, TooltipFriendlyContent, TooltipFriendlyTrigger } from "@tomomai/ui";
+import { Button } from "@tomomai/ui";
 import { motion, AnimatePresence } from "motion/react";
 import { FilterPanel, GenericFilter, getFilterKey } from "@/components/filter-panel";
-import { createRecommendationFilterCategories, createRecommendationFilterLabel, applyRecommendationFilters, type FilterableRecommendation } from "./recommendation-filters";
+import { createRecommendationFilterCategories, createRecommendationFilterLabel, applyRecommendationFilters } from "./recommendation-filters";
 import { useBestBucketLabels } from "./recommendation-buckets";
 import { RecommendationCardSkeleton } from "./recommendation-card.skeleton";
-import { STAGGER, getTransition } from "@/lib/animation-constants";
+import { getTransition } from "@/lib/animation-constants";
 import { trpc } from "@/lib/trpc-client";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { Tabs, TabsList, TabsTrigger } from "@/components/animate-ui/components/radix/tabs";
 
 const MAX_ROWS = 200;
@@ -33,225 +33,108 @@ export type RecommendationSource = { kind: "own" } | { kind: "public"; username:
 
 type RecommendationTab = "improve" | "tryNew";
 
-/** The viewer's rating for score comparisons loaded when a hover opens, null when they're off. */
 const ComparisonRatingContext = createContext<number | null>(null);
 
-function SongInfo({ song, category, isInBest, peerReach, stretch = false }: {
-  song: RecommendationChart;
-  category: "new" | "old";
-  isInBest: boolean;
-  peerReach: number | null;
-  stretch?: boolean;
-}) {
-  const t = useTranslations('recommendations');
-  const tBucket = useTranslations('dataContent.rankingBucket');
+function RecommendationRow({ recommendation: rec }: { recommendation: RecommendationData | UnplayedRecommendationData }) {
+  const t = useTranslations();
   const format = useFormatter();
   const game = useGame().id;
-  const [newBucket, oldBucket] = getGameRankingBuckets(game);
-  const chartType = getGameChartType(game, song.typeCode);
+  const { openSongDetail } = useSongDetail();
+  const userRating = useContext(ComparisonRatingContext);
+  const { song, category, target, targetRating, ratingGain } = rec;
   const difficulty = getGameDifficulty(game, song.difficultyCode);
+  const played = "isInBest" in rec;
+  const [newBucket, oldBucket] = getGameRankingBuckets(game);
+  const bucket = category === "new" ? newBucket : oldBucket;
+  const peerReach = played && !rec.hasPotential ? null : rec.peerReach;
+  const typicalScore = !played && rec.peerMedianScore != null
+    ? formatGameScore(game, rec.peerMedianScore, { precision: "compact" })
+    : null;
+
   return (
-    <div className="flex items-center xs:flex-1 min-w-0 min-h-12 max-xs:mt-1.5">
-      <CoverImage
-        coverUrl={song.cover}
-        alt={song.songName}
-        className={cn(
-          "w-8 h-8 shrink-0 ml-1 mr-3 rounded ring-2 ring-offset-2 ring-offset-background",
-          difficulty.classes.ring,
-        )}
-        width={36}
-        height={36}
-        loading="lazy"
-      />
-
-      <div className="flex-1 min-w-0">
-        <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap">
-          <div className="min-w-0 basis-full truncate font-medium md:basis-auto">{song.songName}</div>
-          <div className={cn(
-            "px-1.5 py-0.5 rounded text-xs font-medium whitespace-nowrap",
-            category === "new" ? "bg-lime-100 text-lime-800 dark:bg-lime-600/30 dark:text-lime-400" : "bg-orange-100 text-orange-800 dark:bg-orange-600/30 dark:text-orange-400"
-          )}>
-            {t(category === 'new' ? 'newBadge' : 'oldBadge')}
-          </div>
-          {category === "new" && isInBest && (
-            <div className="px-1.5 py-0.5 rounded text-xs font-medium whitespace-nowrap bg-green-100 text-green-800 dark:bg-green-600/30 dark:text-green-400">
-              {tBucket('short', { size: newBucket.size })}
-            </div>
-          )}
-          {category === "old" && isInBest && (
-            <div className="px-1.5 py-0.5 rounded text-xs font-medium whitespace-nowrap bg-red-100 text-red-800 dark:bg-red-600/30 dark:text-red-400">
-              {tBucket('short', { size: oldBucket.size })}
-            </div>
-          )}
-          {peerReach != null && (
-            <span className="inline-flex shrink-0 whitespace-nowrap rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary dark:bg-primary/20">
-              {t('peerAchieved', { percent: format.number(peerReach, { style: 'percent', maximumFractionDigits: 0 }) })}
-            </span>
-          )}
-          {stretch && (
-            <span className="inline-flex shrink-0 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-600/30 dark:text-amber-400">
-              {t('stretchBadge')}
-            </span>
-          )}
-        </div>
-        <div className="text-muted-foreground text-xs truncate">
-          {!chartType.implicit && `${chartType.label} • `}{difficulty.shortLabel} {formatGameLevel(game, song.levelPrecise, song.difficultyCode)} • {song.artist}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const ROW_CLASS = "flex xs:justify-between xs:items-center text-sm min-h-16 py-2 max-xs:min-h-30 max-xs:flex-col max-xs:justify-start max-xs:gap-y-2 px-2 -mx-2 rounded-md cursor-pointer group";
-
-function RecommendationRow({ recommendation }: { recommendation: RecommendationData }) {
-  const t = useTranslations('recommendations');
-  const game = useGame().id;
-  const userRating = useContext(ComparisonRatingContext);
-  const { song, target, targetRating, ratingGain, isInBest, category } = recommendation;
-  const { ScoreHover } = GAME_UI[game];
-  return (
-    <ScoreHover score={song} percentileSource={userRating == null ? undefined : { userRating, scoreValue: song.scoreValue }}>
-      <motion.div className={ROW_CLASS}>
-        <SongInfo song={song} category={category} isInBest={isInBest} peerReach={recommendation.hasPotential ? recommendation.peerReach : null} />
-
-        <div className="flex items-center justify-between">
-          <div className="xs:text-right xs:ml-2">
-            <div className="text-xs text-muted-foreground">{t('currentToTarget')}</div>
-            <div className="font-mono text-xs">
-              {formatGameScore(game, song.scoreValue, { precision: "compact" })} → <span className="text-green-600 dark:text-green-400">{formatRecommendationTarget(game, target)}</span>
-            </div>
-            <div className="font-mono text-xs">
-              {formatGameRating(game, song.rating)} → <span className="text-green-600 dark:text-green-400">{formatGameRating(game, targetRating)}</span>
-            </div>
-          </div>
-
-          <div className="text-right ml-4 mr-2 space-y-0.5 w-16">
-            <div className="text-xs text-muted-foreground flex items-center gap-1">
-              <Target className="h-3 w-3 shrink-0 text-amber-500" />
-              {target.kind === "combo" ? (
-                <span className="text-orange-400 font-semibold">{target.label}</span>
-              ) : (
-                <span>+{formatGameScoreDelta(game, song.scoreValue, target.scoreValue)}</span>
-              )}
-            </div>
-            <div className="text-xs flex items-center gap-1">
-              <Zap className="h-3 w-3 shrink-0 text-green-500" />
-              <span className="font-mono font-semibold">+{formatGameRating(game, ratingGain)}</span>
-            </div>
-          </div>
-        </div>
-      </motion.div>
-    </ScoreHover>
-  );
-}
-
-function UnplayedRow({ recommendation }: { recommendation: UnplayedRecommendationData }) {
-  const t = useTranslations('recommendations');
-  const game = useGame().id;
-  const userRating = useContext(ComparisonRatingContext);
-  const { song, target, targetRating, replacedRating, ratingGain, category, peerMedianScore } = recommendation;
-  const { ScoreHover } = GAME_UI[game];
-  const peerScore = peerMedianScore == null ? null : formatGameScore(game, peerMedianScore, { precision: "compact" });
-  return (
-    <ScoreHover score={song} percentileSource={userRating == null ? undefined : { userRating, scoreValue: null }}>
-      <motion.div className={ROW_CLASS}>
-        <SongInfo song={song} category={category} isInBest={false} peerReach={recommendation.peerReach} stretch={recommendation.stretch} />
-
-        <div className="flex items-center justify-between">
-          <div className="xs:text-right xs:ml-2">
-            <div className="text-xs text-muted-foreground">{t('target')}</div>
-            <div className="font-mono text-xs">
-              <span className="text-green-600 dark:text-green-400">{formatRecommendationTarget(game, target)}</span>
-            </div>
-            <div className="font-mono text-xs">
-              {formatGameRating(game, replacedRating)} → <span className="text-green-600 dark:text-green-400">{formatGameRating(game, targetRating)}</span>
-            </div>
-          </div>
-
-          <div className="text-right ml-4 mr-2 space-y-0.5 w-20">
-            {peerScore != null && (
-              <TooltipFriendly>
-                <TooltipFriendlyTrigger asChild>
-                  <div className="text-xs text-muted-foreground flex items-center gap-1 cursor-help">
-                    <Users className="h-3 w-3 shrink-0 text-sky-500" />
-                    <span>{peerScore}</span>
-                  </div>
-                </TooltipFriendlyTrigger>
-                <TooltipFriendlyContent side="top" className="max-w-64" title={song.songName}>
-                  {t('peerTypical', { score: peerScore })}
-                </TooltipFriendlyContent>
-              </TooltipFriendly>
+    <div className="flex items-center">
+      <button
+        type="button"
+        onClick={() => openSongDetail({ publicId: song.songId })}
+        className="group grid min-w-0 flex-1 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-xl px-2 py-3 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary @2xl:grid-cols-[auto_minmax(0,1fr)_auto] @2xl:gap-x-4"
+      >
+        <CoverImage
+          coverUrl={song.cover}
+          alt=""
+          className={cn("size-11 rounded-md object-cover ring-2 ring-offset-2 ring-offset-background @2xl:size-12", difficulty.classes.ring)}
+          width={48}
+          height={48}
+          loading="lazy"
+        />
+        <span className="min-w-0">
+          <span className="block truncate font-semibold tracking-tight group-hover:text-primary" title={song.songName}>{song.songName}</span>
+          <ChartMeta chart={song} artist={song.artist} className="mt-0.5" />
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-muted-foreground">
+            <span className={category === "new" ? "text-primary" : undefined}>{t(category === "new" ? "recommendations.newBadge" : "recommendations.oldBadge")}</span>
+            {played && rec.isInBest && <span className="rounded-full bg-primary/10 px-1.5 text-primary">{t("dataContent.rankingBucket.short", { size: bucket.size })}</span>}
+            {!played && rec.stretch && <span className="font-semibold text-amber-800 dark:text-amber-300">{t("recommendations.stretchBadge")}</span>}
+            {peerReach != null && <span>{t("recommendations.peerAchieved", { percent: format.number(peerReach, { style: "percent", maximumFractionDigits: 0 }) })}</span>}
+            {typicalScore && (
+              <span className="inline-flex items-center gap-1" title={t("recommendations.peerTypical", { score: typicalScore })}>
+                <Users className="size-3" />
+                <span className="sr-only">{t("recommendations.peerTypical", { score: typicalScore })}</span>
+                <span aria-hidden>{typicalScore}</span>
+              </span>
             )}
-            <div className="text-xs flex items-center gap-1">
-              <Zap className="h-3 w-3 shrink-0 text-green-500" />
-              <span className="font-mono font-semibold">+{formatGameRating(game, ratingGain)}</span>
-            </div>
-          </div>
-        </div>
-      </motion.div>
-    </ScoreHover>
-  );
-}
-
-function AnimatedRowsImpl<T extends FilterableRecommendation & { ratingGain: number; song: { songId: string } }>({ items, render }: {
-  items: T[];
-  render: (item: T) => ReactNode;
-}) {
-  const isDesktop = useMediaQuery("(min-width: 768px)", { initializeWithValue: false });
-  const { highValueRatingGain } = getGame(useGame().id).recommendations;
-  return (
-    <div className="divide-y divide-dashed divide-border">
-      <AnimatePresence mode="popLayout">
-        {items.map((rec, index) => {
-          const isHighValue = rec.ratingGain >= highValueRatingGain;
-          const delay = STAGGER.calculateDelay(index, 0.06, 0.4);
-
-          return (
-            <motion.div
-              key={`${rec.song.songId}-${rec.song.difficultyCode}`}
-              initial={{
-                opacity: 0,
-                ...(isDesktop
-                  ? { x: rec.category === "new" ? -20 : 20 }
-                  : { y: rec.category === "new" ? -20 : 20 }),
-                scale: isHighValue ? 0.9 : 0.95,
-              }}
-              animate={{
-                opacity: 1,
-                x: 0,
-                y: 0,
-                scale: 1,
-              }}
-              exit={{
-                opacity: 0,
-                ...(isDesktop
-                  ? { x: rec.category === "new" ? 10 : -10 }
-                  : { y: rec.category === "new" ? 10 : -10 }),
-                scale: 0.95,
-              }}
-              transition={getTransition({
-                type: 'spring',
-                stiffness: isHighValue ? 350 : 400,
-                damping: isHighValue ? 20 : 28,
-                delay,
-              })}
-              layout
-              className="overflow-hidden"
-            >
-              {render(rec)}
-            </motion.div>
-          );
-        })}
-      </AnimatePresence>
+          </span>
+        </span>
+        <span className="col-span-full flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums @2xl:col-span-1 @2xl:gap-5">
+          <span className="space-y-0.5 @2xl:text-right">
+            <span className="block font-semibold @sm:text-sm">
+              {played ? (
+                <span className="font-normal text-muted-foreground">
+                  {formatGameScore(game, rec.song.scoreValue, { precision: "compact" })} →{" "}
+                </span>
+              ) : <span className="mr-2 font-normal text-muted-foreground">{t("recommendations.target")}</span>}
+              {formatRecommendationTarget(game, target)}
+            </span>
+            <span className="block text-muted-foreground">
+              {t("common.rating")} {formatGameRating(game, played ? rec.song.rating : rec.replacedRating)} → {formatGameRating(game, targetRating)}
+            </span>
+          </span>
+          <span className="text-right @2xl:min-w-20">
+            <span className="flex items-center justify-end gap-1 text-base font-bold text-primary">
+              <TrendingUp className="size-4" />
+              <span className="sr-only">{t("common.rating")} </span>+{formatGameRating(game, ratingGain)}
+            </span>
+            {played && target.kind === "score" && (
+              <span className="block text-muted-foreground">+{formatGameScoreDelta(game, rec.song.scoreValue, target.scoreValue)}</span>
+            )}
+          </span>
+        </span>
+      </button>
+      {userRating != null && <ScoreComparison song={song} userRating={userRating} />}
     </div>
   );
 }
 
-// Memoized with stable render callbacks so tab switches and header updates skip the rows' layout animations
-const AnimatedRows = memo(AnimatedRowsImpl) as typeof AnimatedRowsImpl;
-const renderImproveRow = (rec: RecommendationData) => <RecommendationRow recommendation={rec} />;
-const renderUnplayedRow = (rec: UnplayedRecommendationData) => <UnplayedRow recommendation={rec} />;
+const RecommendationList = memo(function RecommendationList({ items }: {
+  items: (RecommendationData | UnplayedRecommendationData)[];
+}) {
+  const t = useTranslations();
+  if (items.length === 0) {
+    return <p role="status" className="py-8 text-center text-sm text-muted-foreground">{t("db.songs.noSongsFound")}</p>;
+  }
+  return (
+    <motion.ol
+      className="@container divide-y divide-border/70"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={getTransition({ duration: 0.2 })}
+    >
+      {items.map(rec => (
+        <li key={`${rec.song.songId}-${rec.song.difficultyCode}`}>
+          <RecommendationRow recommendation={rec} />
+        </li>
+      ))}
+    </motion.ol>
+  );
+});
 
 function EmptyState({ title, description }: { title: string; description: string }) {
   return (
@@ -408,8 +291,8 @@ export function RecommendationCard({ selectedSnapshotData, flags, region, source
   if (isError) {
     return (
       <div className="space-y-6">
-        <h2 className="text-lg font-semibold flex items-center gap-2">
-          <Heart className="h-5 w-5 text-pink-500" />
+        <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight">
+          <Heart className="size-5 shrink-0 text-primary" />
           {t('dataContent.tabs.recommendations')}
         </h2>
         <div className="text-center py-8 text-muted-foreground">
@@ -424,16 +307,17 @@ export function RecommendationCard({ selectedSnapshotData, flags, region, source
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Heart className="h-5 w-5 text-pink-500" />
-            {t('dataContent.tabs.recommendations')} ({visibleCount})
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight">
+            <Heart className="size-5 shrink-0 text-primary" />
+            {t('dataContent.tabs.recommendations')} <span className="text-sm font-medium tabular-nums text-muted-foreground">{visibleCount}</span>
           </h2>
           <div className="flex items-center gap-2">
             {flags.recommendationFilters && (
               <Button
                 variant="outline"
                 size="sm"
+                aria-expanded={showFilterPanel}
                 onClick={() => setShowFilterPanel(!showFilterPanel)}
                 className={cn(
                   "gap-2",
@@ -446,7 +330,7 @@ export function RecommendationCard({ selectedSnapshotData, flags, region, source
             )}
             {!flags.recommendationFilters && (
               <Select value={activeFilter} onValueChange={(value) => setFilterCategory(value as FilterCategory)}>
-                <SelectTrigger className="w-40 h-8">
+                <SelectTrigger aria-label={t("recommendations.filterButton")} className="w-40 h-8">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -469,7 +353,7 @@ export function RecommendationCard({ selectedSnapshotData, flags, region, source
             )}
           </div>
         </div>
-        <div className="text-sm text-muted-foreground">
+        <div className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
           {activeTab === "tryNew" ? t('recommendations.tryNewDescription') : t('recommendations.description', bestBuckets)}
         </div>
 
@@ -482,9 +366,9 @@ export function RecommendationCard({ selectedSnapshotData, flags, region, source
             }}
             className="pt-4"
           >
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="improve">{t('recommendations.tabs.improve')}</TabsTrigger>
-              <TabsTrigger value="tryNew">{t('recommendations.tabs.tryNew')}</TabsTrigger>
+            <TabsList className="grid h-auto min-h-10 w-full grid-cols-2 sm:w-fit">
+              <TabsTrigger className="whitespace-normal px-3 text-xs sm:text-sm" value="improve">{t('recommendations.tabs.improve')}</TabsTrigger>
+              <TabsTrigger className="whitespace-normal px-3 text-xs sm:text-sm" value="tryNew">{t('recommendations.tabs.tryNew')}</TabsTrigger>
             </TabsList>
           </Tabs>
         )}
@@ -506,12 +390,12 @@ export function RecommendationCard({ selectedSnapshotData, flags, region, source
         )}
       </div>
       <ComparisonRatingContext.Provider value={usePeers && snapshot.rating > 0 ? snapshot.rating : null}>
-        {/* Visited lists stay mounted so switching tabs doesn't remount and re-animate hundreds of rows */}
+        {/* Visited lists stay mounted so switching tabs doesn't remount hundreds of rows */}
         <div hidden={activeTab !== "improve"}>
           {improve.length === 0 ? (
             <EmptyState title={t('recommendations.noRecommendations')} description={t('recommendations.allOptimal')} />
           ) : (
-            <AnimatedRows items={filteredImprove} render={renderImproveRow} />
+            <RecommendationList items={filteredImprove} />
           )}
         </div>
         {tryNew && visitedTabs.has("tryNew") && (
@@ -519,7 +403,7 @@ export function RecommendationCard({ selectedSnapshotData, flags, region, source
             {tryNew.length === 0 ? (
               <EmptyState title={t('recommendations.noUnplayed')} description={t('recommendations.noUnplayedDescription')} />
             ) : (
-              <AnimatedRows items={filteredTryNew} render={renderUnplayedRow} />
+              <RecommendationList items={filteredTryNew} />
             )}
           </div>
         )}

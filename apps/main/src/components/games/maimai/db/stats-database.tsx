@@ -3,7 +3,6 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { trpc } from "@/lib/trpc-client";
 import type { RouterOutputs } from "@/lib/trpc-types";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@tomomai/ui";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
 import type { Region } from "@/lib/games/ids";
@@ -156,14 +155,14 @@ export function StatsDatabase() {
   return (
     <div className="space-y-6 pt-3">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
         <p className="text-sm text-muted-foreground max-w-3xl leading-relaxed">
           {t("description", { game: brand.displayName })}
         </p>
       </header>
       <div className="flex justify-between items-center">
         <Tabs value={region} onValueChange={(v) => setRegion(v as Region)}>
-          <TabsList className="grid grid-cols-[1fr_1fr] gap-2">
+          <TabsList className="grid h-10 grid-cols-2 gap-1 px-1">
             <TabsTrigger value="intl">{t("region.intl")}</TabsTrigger>
             <TabsTrigger value="jp">{t("region.jp")}</TabsTrigger>
           </TabsList>
@@ -175,18 +174,18 @@ export function StatsDatabase() {
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
       ) : data ? (
-        <div className="columns-1 md:columns-2 gap-6 space-y-6 mb-6">
+        <div className="mb-6 columns-1 gap-10 space-y-8 md:columns-2">
           {CARDS.map((card) => (
             <Fragment key={card.key}>
-              <Card className="break-inside-avoid">
-                <CardHeader>
-                  <CardTitle>{t(card.titleKey)}</CardTitle>
-                  {card.descriptionKey ? (
-                    <CardDescription>{t(card.descriptionKey)}</CardDescription>
-                  ) : null}
-                </CardHeader>
-                <CardContent>{card.render(data, t)}</CardContent>
-              </Card>
+              <section className="break-inside-avoid space-y-4 border-t pt-5">
+                <header>
+                  <h2 className="text-lg font-bold tracking-tight">{t(card.titleKey)}</h2>
+                  {card.descriptionKey && (
+                    <p className="mt-1 text-sm text-muted-foreground">{t(card.descriptionKey)}</p>
+                  )}
+                </header>
+                {card.render(data, t)}
+              </section>
               {card.key === "topTitles" ? <TopSongsCard region={region} /> : null}
             </Fragment>
           ))}

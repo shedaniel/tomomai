@@ -847,6 +847,11 @@
       "exporting": "エクスポート中..."
     },
     "exportImageCard": {
+      "download": "ダウンロード",
+      "refresh": "再読み込み",
+      "refreshFast": "高速再読み込み",
+      "previewError": "画像を読み込めませんでした。再読み込みしてください。",
+      "downloadError": "画像をダウンロードできませんでした。もう一度お試しください。",
       "profileImage": "プロフィール画像",
       "lastCredit": "直近のクレジット",
       "dailyPlays": "日別プレイ",
@@ -922,6 +927,16 @@
     }
   },
   "recentPlays": {
+    "allPlays": "すべて",
+    "ratingGains": "レート上昇",
+    "today": "今日",
+    "yesterday": "昨日",
+    "playCount": "{count}曲",
+    "creditCount": "{count}クレジット",
+    "credit": "クレジット",
+    "newCharts": "新規譜面",
+    "oldCharts": "旧譜面",
+    "loadMore": "もっと見る",
     "title": "プレイレコード",
     "noPlays": "プレイレコードがありません",
     "notFetched": "未取得",

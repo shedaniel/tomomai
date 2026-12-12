@@ -60,7 +60,14 @@ type PlayerTab = {
 };
 
 function InfoTab({ data, privacy, profile }: PlayerTabProps) {
-  return <InfoCard selectedSnapshotData={data} showPlayCounts={privacy.profileShowPlayCounts} {...profile} />;
+  return (
+    <InfoCard
+      selectedSnapshotData={data}
+      showPlayCounts={privacy.profileShowPlayCounts}
+      showHighlights={privacy.profileShowAllScores && privacy.profileShowScoreDetails}
+      {...profile}
+    />
+  );
 }
 
 function StatsTab({ region, visitedBySelf, privacy, publicSnapshotId }: PlayerTabProps) {

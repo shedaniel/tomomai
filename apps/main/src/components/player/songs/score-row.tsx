@@ -1,48 +1,60 @@
 "use client";
 
-import { forwardRef } from "react";
+import { useTranslations } from "next-intl";
+import { useSongDetail } from "@/components/db/songs/song-detail-provider";
 import { useGame } from "@/components/providers/game-provider";
+import { ChartMeta } from "@/components/games/chart-meta";
 import { CoverImage } from "@/components/cover-image";
-import { formatGameScore, formatGameRating, formatGameLevel, getGameDifficulty, getGameChartType, getGameStatusLabels } from "@/lib/games/presentation";
+import { formatGameScore, formatGameRating, getGameDifficulty, getGameStatusLabels, getGrade } from "@/lib/games/presentation";
 import type { PercentileEntry } from "@/lib/games/maimai/percentile/types";
 import { cn } from "@/lib/utils";
-import { GAME_UI } from "@/components/games/registry";
+import { ScoreComparison } from "./score-comparison";
 import type { RatedScore } from "./types";
 
-// Component for rendering individual song rows
-export const SongRow = forwardRef<HTMLDivElement, { song: RatedScore; percentile?: PercentileEntry } & React.HTMLAttributes<HTMLDivElement>>(({ song, percentile, ...props }, ref) => {
+export function SongRow({ song, index, percentile }: {
+  song: RatedScore;
+  index: number;
+  percentile?: PercentileEntry;
+}) {
+  const t = useTranslations();
   const game = useGame().id;
+  const { openSongDetail } = useSongDetail();
   const difficulty = getGameDifficulty(game, song.difficultyCode);
-  const chartType = getGameChartType(game, song.typeCode);
-  const { ScoreHover } = GAME_UI[game];
+
   return (
-    <ScoreHover score={song} percentile={percentile ? { ...percentile, userAchievement: song.scoreValue } : undefined}>
-      <div ref={ref} {...props} className={cn("group relative isolate flex justify-between items-center text-sm border-b border-dashed border-border pb-1.5 h-12 px-2 -mx-2 cursor-pointer", props.className)}>
-        <div className="absolute inset-x-0 -top-1.5 bottom-0 rounded-md group-hover:bg-muted/50 transition-colors -z-10" />
-        <CoverImage coverUrl={song.cover}
-          alt={song.songName}
-          className={cn(
-            "w-8 h-8 ml-1 mr-3 rounded ring-2 ring-offset-2 ring-offset-background",
-            difficulty.classes.ring,
-          )}
-          width={36}
-          height={36}
+    <div className="flex items-center">
+      <button
+        type="button"
+        onClick={() => openSongDetail({ publicId: song.songId })}
+        className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl px-2 py-2.5 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary @sm:gap-4"
+      >
+        <span aria-hidden className="hidden w-6 shrink-0 text-center font-mono text-xs text-muted-foreground @sm:block">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+        <CoverImage
+          coverUrl={song.cover}
+          alt=""
+          className={cn("me-1 size-11 shrink-0 rounded-md object-cover ring-2 ring-offset-2 ring-offset-background @4xl:size-12", difficulty.classes.ring)}
+          width={48}
+          height={48}
           loading="lazy"
-          sizes="32px"
         />
-        <div className="flex-1 min-w-0">
-          <div className="truncate font-medium">{song.songName}&#8203;</div>
-          <div className="text-muted-foreground text-xs truncate">{!chartType.implicit && <>{chartType.label} • </>}{difficulty.shortLabel} {formatGameLevel(game, song.levelPrecise, song.difficultyCode)} • {song.artist}</div>
-        </div>
-        <div className="text-right ml-2">
-          <div className="font-mono">{formatGameScore(game, song.scoreValue)}</div>
-          <div className="text-xs text-muted-foreground">{getGameStatusLabels(game, song).join(" ")}&#8203;</div>
-        </div>
-        <div className="text-right ml-4 mr-2">
-          <div className="font-mono text-md font-semibold">{formatGameRating(game, song.rating)}</div>
-        </div>
-      </div>
-    </ScoreHover>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold tracking-tight group-hover:text-primary @4xl:text-base" title={song.songName}>{song.songName}</span>
+          <ChartMeta chart={song} artist={song.artist} className="mt-0.5" />
+        </span>
+        <span className="max-w-24 shrink-0 text-right @sm:max-w-36 @2xl:w-32">
+          <span className="block text-xs font-semibold tracking-tight tabular-nums @sm:text-sm @4xl:text-base">{formatGameScore(game, song.scoreValue)}</span>
+          <span className="block text-[10px] font-medium text-muted-foreground @sm:text-xs">
+            {[getGrade(game, song.scoreValue), ...getGameStatusLabels(game, song)].join(" · ")}
+          </span>
+        </span>
+        <span className="min-w-[4ch] text-right font-bold tracking-tight text-primary tabular-nums @sm:min-w-[5ch] @sm:text-lg">
+          <span className="sr-only">{t("common.rating")} </span>
+          {formatGameRating(game, song.rating)}
+        </span>
+      </button>
+      {percentile && <ScoreComparison song={song} percentile={percentile} />}
+    </div>
   );
-});
-SongRow.displayName = "SongRow";
+}
