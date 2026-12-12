@@ -1,221 +1,100 @@
 "use client";
 
 import type { RecentPlay } from "@/lib/trpc-types";
-import { formatGameScore, formatGameLevel, getGameDifficulty, getGameStatusLabels } from "@/lib/games/presentation";
+import { formatGameScore, getGameDifficulty, getGameStatusLabels, getGrade } from "@/lib/games/presentation";
+import { ratingChange } from "./play-sessions";
 import { hasPlaylog } from "@/lib/games/recent-details";
 import { useGame } from "@/components/providers/game-provider";
 import { cn } from "@/lib/utils";
-import { ChevronDown, ChevronUp, CloudOff, ImageDown } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { Badge, Button } from "@tomomai/ui";
-import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-height";
+import { ChevronDown, CloudOff } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
+import { useId } from "react";
+import { Expand } from "@/components/animate-ui/primitives/effects/expand";
 import { CoverImage } from "@/components/cover-image";
-import { ChartTypeBadge } from "@/components/games/chart-type-badge";
+import { ChartMeta } from "@/components/games/chart-meta";
 import { RecentPlaylog } from "@/components/games/registry";
 import { ExpandedSongDetails } from "@/components/player/expanded-song-details";
-import { motion } from "motion/react";
-import { STAGGER, getTransition } from "@/lib/animation-constants";
-import { useMediaQuery } from "@/hooks/use-media-query";
 
 interface RecentPlayRowProps {
   play: RecentPlay;
-  index: number;
-  isFirst: boolean;
-  isLast: boolean;
   onToggleExpand: (id: string) => void;
   isExpanded: boolean;
-  /** The unix time of this play's credit's first track, null when unknown. */
-  creditAt?: number | null;
-  onOpenCredit?: (at: number) => void;
 }
 
-export function RecentPlayRow({ play, index, isFirst, isLast, onToggleExpand, isExpanded, creditAt = null, onOpenCredit }: RecentPlayRowProps) {
+export function RecentPlayRow({ play, onToggleExpand, isExpanded }: RecentPlayRowProps) {
   const game = useGame().id;
-  const t = useTranslations('recentPlays');
-  const isDesktop = useMediaQuery("(min-width: 768px)", { initializeWithValue: false });
-  const [isRowHovered, setIsRowHovered] = useState(false);
+  const t = useTranslations("recentPlays");
+  const format = useFormatter();
+  const panelId = useId();
   const { details } = play;
   const isFetched = hasPlaylog(details);
   const playDate = new Date(play.playedAt);
   const difficulty = getGameDifficulty(game, play.difficultyCode);
   const statusLabels = getGameStatusLabels(game, play);
+  const gain = ratingChange(play);
+  const track = String(play.track).padStart(2, "0");
+  const hint = t(isExpanded ? "clickToCollapse" : "clickToExpand");
+
+  const id = play.recentSongId.toString();
 
   return (
-    <motion.div
-      key={play.recentSongId}
-      onClick={() => onToggleExpand(play.recentSongId.toString())}
-      onHoverStart={() => setIsRowHovered(true)}
-      onHoverEnd={() => setIsRowHovered(false)}
-      className={cn("flex flex-col transition-colors cursor-pointer group",
-        isFirst ? "pb-4" : isLast ? "pt-4" : "py-4",
-      )}
-      initial={{ opacity: 0, scale: 0.95, ...(isDesktop ? { x: -20 } : { y: 20 }) }}
-      animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-      transition={getTransition({
-        type: 'spring',
-        stiffness: 400,
-        damping: 25,
-        delay: STAGGER.calculateDelay(index, 0.05, 0.3)
-      })}
-    >
-      <div className="flex gap-4">
-        {/* Song Cover */}
-        <motion.div
-          className="relative shrink-0"
-          animate={isRowHovered ? {
-            scale: 1.05,
-            rotate: 2,
-          } : {
-            scale: 1,
-            rotate: 0,
-          }}
-          transition={getTransition({ type: 'spring', stiffness: 400, damping: 15 })}
-        >
-          <CoverImage
-            coverUrl={play.cover}
-            alt={play.songName}
-            className={cn(
-              "w-14 h-14 rounded ring-2 ring-offset-2 ring-offset-background object-cover",
-              difficulty.classes.ring,
-            )}
-            width={56}
-            height={56}
-            loading="lazy"
-          />
-          {/* Difficulty Badge */}
-          <div className="absolute top-8 -right-0.5 w-2 h-4 bg-transparent rounded-br-full"
-            style={{
-              boxShadow: "0 8px 0 0 var(--difficulty-color)",
-              // @ts-ignore
-              "--difficulty-color": difficulty.cssVar,
-            }} />
-          <div
-            className={cn(
-              "absolute top-12 -right-1 px-1.5 py-0.5 rounded rounded-tr-none rounded-br-[8px] text-xs font-semibold text-white",
-              difficulty.classes.badge,
-            )}
-          >
-            {formatGameLevel(game, play.levelPrecise, play.difficultyCode)}
-          </div>
-        </motion.div>
-
-        {/* Song Info */}
-        <div className="flex-1 min-w-0 self-center">
-          <h4 className="font-semibold truncate">
+    <div>
+      <button
+        type="button"
+        aria-expanded={isExpanded}
+        aria-controls={isExpanded ? panelId : undefined}
+        onClick={() => onToggleExpand(id)}
+        className="group flex w-full cursor-pointer items-center gap-2 rounded-lg py-3 pl-1.5 pr-1 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary active:bg-primary/10 aria-expanded:bg-primary/10 @sm:gap-4 @sm:pr-2"
+      >
+        <span className="hidden font-mono text-xs text-muted-foreground @sm:block">{track}</span>
+        <CoverImage coverUrl={play.cover} alt="" className={cn("mr-0.5 size-10 shrink-0 rounded-[22%] @[20rem]:size-11 object-cover ring-2 ring-offset-2 ring-offset-background @sm:size-14", difficulty.classes.ring)} width={56} height={56} loading="lazy" />
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-sm leading-snug font-semibold tracking-tight [overflow-wrap:anywhere] group-hover:text-primary @4xl:text-base" title={play.songName}>
             {play.songName}
-
-            {/* Not fetched indicator */}
+          </span>
+          <span className="mt-0.5 flex items-center gap-1 text-muted-foreground">
+            <ChartMeta chart={play} artist={play.artist} />
             {!isFetched && (
-              <motion.span
-                animate={isRowHovered ? {
-                  scale: 1.03,
-                } : {
-                  scale: 1,
-                }}
-                transition={getTransition({ type: 'spring', stiffness: 500, damping: 20 })}
-              >
-                <Badge variant="outline" className="ml-2 text-muted-foreground text-xs">
-                  <CloudOff className="h-3 w-3 mr-1" />
-                  {t('notFetched')}
-                </Badge>
-              </motion.span>
-            )}
-          </h4>
-          <p className="text-xs text-muted-foreground truncate">
-            {play.artist}
-          </p>
-          <div className="flex items-center gap-1.5 mt-1.5">
-            <ChartTypeBadge typeCode={play.typeCode} />
-            {play.genre && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-secondary text-secondary-foreground font-medium truncate max-w-[120px]">
-                {play.genre}
+              <span className="shrink-0" title={t("notFetched")}>
+                <CloudOff className="size-3.5" />
+                <span className="sr-only">{t("notFetched")}</span>
               </span>
             )}
-          </div>
-        </div>
-        <div className="text-right shrink-0 space-y-0.5 flex flex-col items-end justify-between">
-          {/* Track and Date at the very top */}
-          <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
-            <span className="hidden sm:block">{playDate.toLocaleDateString()} {playDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-            <motion.div
-              animate={isRowHovered ? {
-                scale: 1.05,
-              } : {
-                scale: 1,
-              }}
-              transition={getTransition({ type: 'spring', stiffness: 500, damping: 20 })}
-            >
-              <Badge variant="secondary" className="text-xs">
-                Track {play.track}
-              </Badge>
-            </motion.div>
-          </div>
-          {/* FC/FS badges */}
-          {statusLabels.length > 0 ? (
-            <motion.div
-              className="text-xs text-muted-foreground"
-              animate={isRowHovered ? {
-                scale: 1.05,
-              } : {
-                scale: 1,
-              }}
-              transition={getTransition({ type: 'spring', stiffness: 500, damping: 20 })}
-            >
-              {statusLabels.join(" ")}
-            </motion.div>
-          ) : null}
-          {/* Achievement */}
-          <motion.div
-            className="font-mono text-sm font-semibold"
-            animate={isRowHovered ? {
-              scale: 1.05,
-              color: 'hsl(var(--primary))',
-            } : {
-              scale: 1,
-              color: 'hsl(var(--foreground))',
-            }}
-            transition={getTransition({ type: 'spring', stiffness: 500, damping: 20 })}
-          >
-            {formatGameScore(game, play.scoreValue)}
-          </motion.div>
-        </div>
-      </div>
-
-      {/* Expand hint, centred between equal side columns */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 mt-4 md:mt-2">
-        <div />
-        <button type="button" aria-expanded={isExpanded} className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
-          {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-          <span>{t(isExpanded ? 'clickToCollapse' : 'clickToExpand')}</span>
-        </button>
-        <div className="flex justify-end">
-          {creditAt !== null && onOpenCredit && (
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={t('exportCredit')}
-              className="h-7 gap-1.5 px-2 text-xs"
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpenCredit(creditAt);
-              }}
-            >
-              <ImageDown className="h-3.5 w-3.5" />
-              <span className="max-sm:hidden">{t('exportCredit')}</span>
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <AutoHeight deps={[isExpanded]}>
-        <div className={cn(!isExpanded && "max-h-0")}>
-          <div className="h-6" />
+          </span>
+        </span>
+        <span className="flex w-[4.75rem] shrink-0 flex-col items-end text-right @[20rem]:w-[5.5rem] @sm:w-40">
+          <time dateTime={playDate.toISOString()} className="text-[11px] tabular-nums text-muted-foreground">
+            <span className="mr-1 @sm:hidden">#{track}</span>
+            {format.dateTime(playDate, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
+          </time>
+          <span className="text-[13px] font-bold tracking-tight tabular-nums @[20rem]:text-sm @sm:text-base">{formatGameScore(game, play.scoreValue)}</span>
+          <span className="flex flex-wrap items-center justify-end gap-x-1 text-[11px] font-medium text-muted-foreground @sm:text-xs">
+            <span className="font-bold text-primary">{getGrade(game, play.scoreValue)}</span>
+            {statusLabels.map(label => <span key={label}>{label}</span>)}
+            {!!gain && <span className={cn("font-bold tabular-nums", gain > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>
+              {gain > 0 ? "↑" : "↓"} {format.number(Math.abs(gain))}
+            </span>}
+          </span>
+        </span>
+        <span className="sr-only">{hint}</span>
+        <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-foreground/[.07] text-foreground/80 group-hover:bg-primary/15 group-hover:text-primary group-aria-expanded:bg-primary/15 group-aria-expanded:text-primary @sm:size-7">
+          <ChevronDown className="size-4 motion-safe:transition-transform group-aria-expanded:rotate-180" />
+        </span>
+      </button>
+      <Expand id={panelId} open={isExpanded}>
+        <div className="py-4">
+          <h4 className="font-semibold [overflow-wrap:anywhere]">
+            <span className="mr-2 font-mono text-primary">{track}</span>
+            {play.songName}
+          </h4>
+          <p className="mb-4 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {[play.artist, play.genre].filter(Boolean).join(" · ")}
+          </p>
           {isFetched ? <RecentPlaylog details={details} play={play} /> : <PlaylogNotFetched />}
           <ExpandedSongDetails publicId={play.songId} />
         </div>
-      </AutoHeight>
-    </motion.div>
+      </Expand>
+    </div>
   );
 }
 

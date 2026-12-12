@@ -38,6 +38,8 @@ export async function fetchRecentSongs(
       cover: parentSong.cover,
       difficultyCode: parentSong.difficulty,
       typeCode: parentSong.type,
+      gameVersion: songs.gameVersion,
+      addedVersion: songs.addedVersion,
       level: songs.level,
       levelPrecise: songs.levelPrecise,
       genre: parentSong.genre,

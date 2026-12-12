@@ -1,6 +1,6 @@
 "use client";
 
-import { formatGameLevel, getGameDifficulty } from "@/lib/games/presentation";
+import { getGameDifficulty } from "@/lib/games/presentation";
 import type { UserAlbum } from "@/lib/trpc-types";
 import { useGame } from "@/components/providers/game-provider";
 import { trpc } from "@/lib/trpc-client";
@@ -11,7 +11,7 @@ import { useTranslations } from "next-intl";
 import { AlbumCardSkeleton } from "./album-card.skeleton";
 
 import { CoverImage } from "@/components/cover-image";
-import { ChartTypeBadge } from "@/components/games/chart-type-badge";
+import { ChartMeta } from "@/components/games/chart-meta";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
 import { Button } from "@tomomai/ui";
@@ -276,7 +276,7 @@ export function AlbumCard({ region }: AlbumCardProps) {
             return (
               <div
                 key={album.id}
-                className="flex flex-col gap-3 p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                className="flex flex-col gap-3 p-4 border rounded-lg hover:bg-muted/50"
               >
                 {/* Album Image - 16:9 aspect ratio */}
                 <div className="relative w-full aspect-video overflow-hidden bg-muted">
@@ -302,21 +302,12 @@ export function AlbumCard({ region }: AlbumCardProps) {
                       height={56}
                       loading="lazy"
                     />
-                    <div
-                      className={cn(
-                        "absolute top-12 -right-1 px-1.5 py-0.5 rounded rounded-tr-none rounded-br-[8px] text-xs font-semibold text-white",
-                        difficulty.classes.badge,
-                      )}
-                    >
-                      {formatGameLevel(game, album.levelPrecise, album.difficultyCode)}
-                    </div>
                   </div>
 
                   {/* Song Details */}
                   <div className="flex-1 min-w-0">
                     <h4 className="font-semibold truncate">{album.songName}</h4>
-                    <p className="text-xs text-muted-foreground truncate">{album.artist}</p>
-                    <ChartTypeBadge typeCode={album.typeCode} className="mt-1.5 block" />
+                    <ChartMeta chart={album} artist={album.artist} className="mt-0.5" />
                   </div>
                 </div>
 

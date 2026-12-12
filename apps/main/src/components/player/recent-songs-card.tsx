@@ -4,10 +4,14 @@ import type { RecentPlay } from "@/lib/trpc-types";
 import { useGame } from "@/components/providers/game-provider";
 import { trpc } from "@/lib/trpc-client";
 import type { Region } from "@/lib/games/ids";
-import { Clock, Loader2, AlertCircle } from "lucide-react";
+import { AlertCircle, Clock, Loader2 } from "lucide-react";
+import { Button } from "@tomomai/ui";
 import { useTranslations } from "next-intl";
 import { RecentSongsCardSkeleton } from "./recent-songs-card.skeleton";
-import { RecentPlayRow } from "./recent-play-row";
+import { SessionSection, type PlayFilter } from "./play-session";
+import { groupPlaySessions, ratingChange } from "./play-sessions";
+import { getGameDifficulty } from "@/lib/games/presentation";
+import { cn } from "@/lib/utils";
 import { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
 
@@ -19,26 +23,11 @@ interface RecentSongsCardProps {
   onOpenCredit?: (at: number) => void;
 }
 
-// Track numbers count down within a credit, so each play's credit starts at the
-// end of its descending run. Unknown when that run may continue on the next page.
-function creditStartTimes(plays: { track: number; playedAt: Date | string }[], hasMore: boolean): (number | null)[] {
-  const starts: (number | null)[] = new Array(plays.length).fill(null);
-  let runStart = 0;
-  for (let i = 0; i < plays.length; i++) {
-    const endsRun = i === plays.length - 1 || plays[i + 1].track >= plays[i].track;
-    if (!endsRun) continue;
-    const cutOff = i === plays.length - 1 && hasMore && plays[i].track > 1;
-    const at = cutOff ? null : Math.floor(new Date(plays[i].playedAt).getTime() / 1000);
-    starts.fill(at, runStart, i + 1);
-    runStart = i + 1;
-  }
-  return starts;
-}
-
 export function RecentSongsCard({ region, beforeDate, snapshotId, onOpenCredit }: RecentSongsCardProps) {
   const game = useGame().id;
   const errorsT = useTranslations("dataContent");
-  const t = useTranslations('recentPlays');
+  const t = useTranslations("recentPlays");
+  const [filter, setFilter] = useState<PlayFilter>("all");
   const [allPlays, setAllPlays] = useState<RecentPlay[]>([]);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -70,8 +59,10 @@ export function RecentSongsCard({ region, beforeDate, snapshotId, onOpenCredit }
     setOffset(0);
     setAllPlays([]);
     setHasMore(false);
+    setExpandedIds(new Set());
+    setFilter("all");
     processedOffsetsRef.current = new Set();
-  }, [game, region, beforeDateKey]);
+  }, [game, region, beforeDateKey, snapshotId]);
 
   // Update allPlays when new data arrives
   // Use isFetching (not isLoading) to prevent processing stale data during query transitions
@@ -89,10 +80,8 @@ export function RecentSongsCard({ region, beforeDate, snapshotId, onOpenCredit }
   }, [data, offset, isFetching]);
 
   const loadMore = useCallback(() => {
-    if (hasMore && !isFetching) {
-      setOffset(prev => prev + limit);
-    }
-  }, [hasMore, isFetching]);
+    if (data?.hasMore && !isFetching) setOffset(offset + limit);
+  }, [data?.hasMore, isFetching, offset]);
 
   const toggleExpand = useCallback((id: string) => {
     setExpandedIds(prev => {
@@ -106,75 +95,61 @@ export function RecentSongsCard({ region, beforeDate, snapshotId, onOpenCredit }
     });
   }, []);
 
-  const sentinelRef = useInfiniteScroll(loadMore, hasMore && !isFetching);
-  const creditStarts = useMemo(() => (onOpenCredit ? creditStartTimes(allPlays, hasMore) : []), [onOpenCredit, allPlays, hasMore]);
+  const sessions = useMemo(() => groupPlaySessions(allPlays, hasMore), [allPlays, hasMore]);
+  const difficulties = useMemo(() => Array.from(new Set(allPlays.map(play => play.difficultyCode)))
+    .sort((a, b) => b - a), [allPlays]);
+  const filters: { value: PlayFilter; label: string }[] = [
+    { value: "all", label: t("allPlays") },
+    ...(allPlays.some(play => (ratingChange(play) ?? 0) > 0) ? [{ value: "gains" as const, label: t("ratingGains") }] : []),
+    ...difficulties.map(code => ({ value: code, label: getGameDifficulty(game, code).label })),
+  ];
+  const sentinelRef = useInfiniteScroll(loadMore, filter === "all" && hasMore && !!data?.hasMore && !isFetching);
 
-  if (isLoading && offset === 0) {
-    return <RecentSongsCardSkeleton />;
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <h2 className="text-lg font-semibold flex items-center gap-2">
-          <Clock className="h-5 w-5" />
-          {t('title')}
-        </h2>
-        <div className="flex items-center justify-center py-12 text-muted-foreground">
-          <AlertCircle className="h-5 w-5 mr-2" />
-          <span role="alert">{errorsT("loadError")}</span>
-        </div>
-      </div>
-    );
-  }
-
-  // Only show "no plays" after we've actually processed the initial data
-  // This prevents returning early before the data effect runs,
-  // which would prevent the sentinel from being rendered
-  if (allPlays.length === 0 && !isLoading && processedOffsetsRef.current.has(0)) {
-    return (
-      <div className="space-y-6">
-        <h2 className="text-lg font-semibold flex items-center gap-2">
-          <Clock className="h-5 w-5" />
-          {t('title')}
-        </h2>
-        <div className="flex items-center justify-center py-12 text-muted-foreground">
-          <span>{t('noPlays')}</span>
-        </div>
-      </div>
-    );
-  }
+  if (isLoading && offset === 0) return <RecentSongsCardSkeleton />;
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-lg font-semibold flex items-center gap-2">
-        <Clock className="h-5 w-5" />
-        {t('title')}
+    <div className="@container space-y-5">
+      <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight">
+        <Clock className="size-5 text-primary" />
+        {t("title")}
       </h2>
-      <div>
-        <div className="divide-y divide-border divide-dashed">
-          {allPlays.map((play, i) => (
-            <RecentPlayRow
-              key={play.recentSongId}
-              play={play}
-              index={i}
-              isFirst={i === 0}
-              isLast={i === allPlays.length - 1}
-              onToggleExpand={toggleExpand}
-              isExpanded={expandedIds.has(play.recentSongId.toString())}
-              creditAt={creditStarts[i] ?? null}
-              onOpenCredit={onOpenCredit}
-            />
-          ))}
-
-          {/* Infinite scroll sentinel */}
+      {error ? (
+        <div role="alert" className="flex items-center justify-center gap-2 py-12 text-muted-foreground">
+          <AlertCircle className="size-5" />
+          {errorsT("loadError")}
+        </div>
+      ) : sessions.length === 0 ? (
+        <p className="py-12 text-center text-muted-foreground">{t("noPlays")}</p>
+      ) : (
+        <>
+          <div className="flex gap-2 overflow-x-auto scrollbar-none" role="group" aria-label={t("title")}>
+            {filters.map(({ value, label }) => (
+              <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}
+                className={cn("min-h-8 shrink-0 cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary @sm:text-sm",
+                  filter === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"
+                )}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="min-w-0 space-y-8">
+            {sessions.map(session => (
+              <SessionSection key={String(session.credits[0].tracks.at(-1)!.recentSongId)}
+                session={session} filter={filter} expandedIds={expandedIds}
+                onToggleExpand={toggleExpand} onOpenCredit={onOpenCredit} />
+            ))}
+          </div>
           {hasMore && (
             <div ref={sentinelRef} className="flex justify-center py-4">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              {filter === "all" || isFetching ? (
+                <Loader2 className="size-6 motion-safe:animate-spin text-muted-foreground" />
+              ) : (
+                <Button variant="outline" onClick={loadMore}>{t("loadMore")}</Button>
+              )}
             </div>
           )}
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

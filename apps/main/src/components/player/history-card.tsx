@@ -260,7 +260,7 @@ export function HistoryCard({ region }: HistoryCardProps) {
                           {showMultiple ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <div className="flex items-center justify-center w-6 h-6 rounded-md bg-primary text-primary-foreground text-xs font-bold cursor-pointer hover:scale-110 transition-transform shadow-md">
+                                <div className="flex items-center justify-center w-6 h-6 rounded-md bg-primary text-primary-foreground text-xs font-bold cursor-pointer shadow-md">
                                   {point.changes.length}
                                 </div>
                               </TooltipTrigger>
@@ -295,7 +295,7 @@ export function HistoryCard({ region }: HistoryCardProps) {
                                   <TooltipTrigger asChild>
                                     <div
                                       className={cn(
-                                        "w-5 h-5 rounded overflow-hidden cursor-pointer hover:scale-110 transition-transform shadow-md ring-2 ring-offset-1",
+                                        "w-5 h-5 rounded overflow-hidden cursor-pointer shadow-md ring-2 ring-offset-1",
                                         getGameDifficulty(game, change.difficultyCode).classes.ring,
                                       )}
                                     >

@@ -24,6 +24,7 @@ import type { Region } from "@/lib/games/ids";
 import { cn, safeDecodeURIComponent } from "@/lib/utils";
 import { Activity, Calendar, ChevronRight, Database, Globe, Link2, Loader2, Music, Pencil, PlayCircle, Share } from "lucide-react";
 
+import { RecordSleeve } from "@/components/record-sleeve";
 import { CoverImage } from "@/components/cover-image";
 import { ChartLevel } from "@/components/games/chart-level";
 import { ChartTypeBadge } from "@/components/games/chart-type-badge";
@@ -33,7 +34,6 @@ import type { RatingStanding } from "@/lib/games/rating-standing";
 import { ChartTypeKey, SongDetailChart, SongDetailHistoricalChart, SongDetails, SongExtendedIdentified, UserScore } from "./types";
 
 import { Button } from "@tomomai/ui";
-import { Separator } from "@tomomai/ui";
 import { resolveBaseUrl } from "@/lib/base-url";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -88,7 +88,11 @@ export function getChartScores(charts: SongExtendedIdentified[], userScores: Son
 
 function SongBadges({ score }: { score: UserScore }) {
   const game = useGame();
-  return <div className="flex flex-wrap gap-1">{getGameStatusBadges(game.id, score).map(badge => <span key={badge.label} className={cn("px-1 rounded-[2px] text-[9px] font-bold text-white uppercase flex items-center", badge.className)}>{badge.label}</span>)}</div>;
+  return getGameStatusBadges(game.id, score).map(badge => (
+    <span key={badge.label} className={cn("rounded-[4px] px-1.5 text-[10px] font-bold uppercase text-white", badge.className)}>
+      {badge.label}
+    </span>
+  ));
 }
 
 function ScoreGrid({
@@ -105,91 +109,75 @@ function ScoreGrid({
   const { ChartBadge } = GAME_UI[game.id];
 
   return (
-    <div className={cn(
-      "col-span-full grid gap-4 px-4 py-3 bg-muted/30 border-t border-dashed",
-      Object.keys(scores).length === 3 ? "grid-cols-6" : Object.keys(scores).length === 2 ? "grid-cols-4" : "grid-cols-2"
-    )}>
+    <span className="col-span-full mx-1 divide-y divide-border/70 rounded-[12px] bg-primary/[.065] px-3">
       {Object.entries(scores).map(([region, score]) => {
         const chart = charts.find(c => c.region === region)!;
-        const rating = score ? getGame(game.id).rating.chartRating({
+        const difficultyCode = codeOf(game.id, "difficulty", chart.difficulty);
+        const rating = getGame(game.id).rating.chartRating({
           scoreValue: score.scoreValue,
           levelPrecise: chart.levelPrecise,
-          difficultyCode: codeOf(game.id, "difficulty", chart.difficulty),
+          difficultyCode,
           comboStatus: score.comboStatus,
-        }, chart.gameVersion) : null;
+        }, chart.gameVersion);
 
-        const label = t(`regions.${region}`);
-        const difficultyCode = codeOf(game.id, "difficulty", chart.difficulty);
-        const standing = insights?.standings[region as Region];
+        const standing = insights?.standings[chart.region];
         const placement = standing?.charts[chart.difficulty];
-        const next = standing && score ? nextRatingTarget(game.id, standing, {
+        const next = standing ? nextRatingTarget(game.id, standing, {
           bucket: placement?.bucket ?? ratingBucketOf(game.id, chart.addedVersion, standing.gameVersion),
           index: placement?.index ?? null,
           levelPrecise: chart.levelPrecise,
           difficultyCode,
         }, score) : null;
-        const monthAgo = score ? scoreMonthAgo(insights?.history[region as Region]?.[chart.difficulty]) : null;
+        const monthAgo = scoreMonthAgo(insights?.history[chart.region]?.[chart.difficulty]);
 
         return (
-          <div key={region} className="contents">
-            <div className="flex flex-col min-w-0">
-              <div className="text-[10px] text-muted-foreground font-semibold uppercase mb-0.5 truncate">
-                {`${label} ${t(`db.songs.detail.${scoreLabel}`)}`}
-              </div>
-              <div className="flex items-start gap-y-0.5 flex-col">
-                {score ? (
-                  <>
-                    <span className="text-sm font-semibold tabular-nums truncate">
-                      {formatGameScore(game.id, score.scoreValue)}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1">
-                      <SongBadges score={score} />
-                      {ChartBadge && insights && (
-                        <ChartBadge chart={chart} score={score} playerRating={standing?.playerRating ?? null} regionCharts={insights.regionCharts[region as Region] ?? []} />
-                      )}
-                    </div>
-                    {monthAgo && (
-                      <span className="text-[10px] tabular-nums text-emerald-600 dark:text-emerald-400">
-                        {t("db.songs.detail.history.sinceMonth", { delta: formatGameScoreDelta(game.id, monthAgo.scoreValue, score.scoreValue) })}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <span className="text-sm text-muted-foreground">-</span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-col min-w-0">
-              <div className="text-[10px] text-muted-foreground font-semibold uppercase mb-0.5 truncate">
-                {`${label} ${t('db.songs.detail.rating')}`}
-              </div>
-              <div className="flex items-baseline gap-2">
-                {score ? (
-                  <>
-                    <span className="text-sm font-bold tabular-nums text-primary">
-                      {formatEstimated(formatGameRating(game.id, rating), chart.levelPreciseEstimated)}
-                    </span>
-                    <span className="text-xs text-muted-foreground font-medium">
-                      ({getGameScoreGrade(game.id, score.scoreValue, chart.gameVersion, score.comboStatus)})
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-sm text-muted-foreground">-</span>
-                )}
-              </div>
+          <span key={region} className="grid grid-cols-2 items-start gap-x-3 gap-y-1.5 py-2.5 @xl:grid-cols-3">
+            <span className="col-span-full flex flex-wrap items-center gap-1.5 @xl:col-span-1 @xl:flex-col @xl:items-start">
+              <span className="text-xs font-semibold">{t(`regions.${region}`)}</span>
+              <SongBadges score={score} />
+              {ChartBadge && insights && (
+                <ChartBadge chart={chart} score={score} playerRating={standing?.playerRating ?? null} regionCharts={insights.regionCharts[chart.region] ?? []} />
+              )}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[11px] text-muted-foreground">{t(`db.songs.detail.${scoreLabel}`)}</span>
+              <span className="font-semibold">{formatGameScore(game.id, score.scoreValue)}</span>
+              {monthAgo && (
+                <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                  {t("db.songs.detail.history.sinceMonth", { delta: formatGameScoreDelta(game.id, monthAgo.scoreValue, score.scoreValue) })}
+                </span>
+              )}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[11px] text-muted-foreground">{t("db.songs.detail.rating")}</span>
+              <span className="flex flex-wrap items-baseline gap-x-1.5">
+                <span className="font-bold text-primary">
+                  {formatEstimated(formatGameRating(game.id, rating), chart.levelPreciseEstimated)}
+                </span>
+                <span className="text-xs font-medium text-muted-foreground">
+                  {getGameScoreGrade(game.id, score.scoreValue, chart.gameVersion, score.comboStatus)}
+                </span>
+              </span>
               {next && (
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground">
                   {t("db.songs.detail.next", { target: formatRecommendationTarget(game.id, next.target), gain: formatGameRating(game.id, next.gain) })}
                 </span>
               )}
-            </div>
-          </div>
+            </span>
+          </span>
         );
       })}
-    </div>
+    </span>
   );
 }
+
+const noteTypes = [
+  ["Tap", "tapCount"],
+  ["Hold", "holdCount"],
+  ["Slide", "slideCount"],
+  ["Touch", "touchCount"],
+  ["Break", "breakCount"],
+] as const;
 
 export function SongChartRow({ difficulty, charts, index, data, hasNoteCounts, hasTouch, standings }: {
   difficulty: string;
@@ -209,76 +197,56 @@ export function SongChartRow({ difficulty, charts, index, data, hasNoteCounts, h
   const totalNotes = hasNoteData
     ? (latestChart.tapCount ?? 0) + (latestChart.holdCount ?? 0) + (latestChart.slideCount ?? 0) + (latestChart.touchCount ?? 0) + (latestChart.breakCount ?? 0)
     : null;
-  const dataBorderClass = index === 0 ? "" : "border-t";
-
-  const chartScores: Record<Region, UserScore> = useMemo(() => {
-    return getChartScores(charts, data.userScores);
-  }, [charts, data?.userScores]);
+  const chartScores = useMemo(() => getChartScores(charts, data.userScores), [charts, data.userScores]);
 
   return (
     <ResponsiveDialog key={difficulty}>
       <ResponsiveDialogTrigger asChild>
-        <div className="contents text-sm group *:group-hover:bg-accent *:transition-colors *:duration-200">
-          {/* Difficulty */}
-          <div className={cn("py-2.5 px-3 flex items-center gap-2", dataBorderClass)}>
-            <span className={cn("font-bold", difficultyPresentation.classes.text)}>
-              {difficultyPresentation.label}
-            </span>
-          </div>
-          {/* Level */}
-          <div className={cn("py-2.5 px-3 flex items-baseline justify-center", dataBorderClass)}>
-            <ChartLevel chart={latestChart} variant="split" />
-          </div>
-          {hasNoteCounts && <>
-          {/* Notes */}
-          <div className={cn("py-2.5 px-3 flex items-center justify-center tabular-nums", dataBorderClass)}>
-            {hasNoteData ? totalNotes : "-"}
-          </div>
-          {/* Tap */}
-          <div className={cn("py-2.5 px-3 flex items-center justify-center tabular-nums", dataBorderClass)}>
-            {hasNoteData ? latestChart.tapCount : "-"}
-          </div>
-          {/* Hold */}
-          <div className={cn("py-2.5 px-3 flex items-center justify-center tabular-nums", dataBorderClass)}>
-            {hasNoteData ? latestChart.holdCount : "-"}
-          </div>
-          {/* Slide */}
-          <div className={cn("py-2.5 px-3 flex items-center justify-center tabular-nums", dataBorderClass)}>
-            {hasNoteData ? latestChart.slideCount : "-"}
-          </div>
-          {/* Touch */}
-          {hasTouch && <div className={cn("py-2.5 px-3 flex items-center justify-center tabular-nums", dataBorderClass)}>
-            {hasNoteData ? latestChart.touchCount : "-"}
-          </div>}
-          {/* Break */}
-          <div className={cn("py-2.5 px-3 flex items-center justify-center tabular-nums", dataBorderClass)}>
-            {hasNoteData ? latestChart.breakCount : "-"}
-          </div>
-          </>}
-          {/* ChevronRight */}
-          <div className={cn("pl-1 pr-3 flex items-center justify-center", dataBorderClass,
-            latestChart.noteDesigner && "row-span-2"
-          )}>
-            <ChevronRight className="w-4 h-4 text-muted-foreground" />
-          </div>
-
-          {/* Designer row (spans all columns) */}
+        <button
+          type="button"
+          className={cn(
+            "group col-span-full grid cursor-pointer grid-cols-subgrid items-center gap-y-2 py-3 text-left text-sm tabular-nums hover:bg-primary/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+            index > 0 && "border-t"
+          )}
+        >
+          <span className="flex min-w-0 items-center gap-2 pl-1 text-xs font-bold [overflow-wrap:anywhere] @xl:text-sm">
+            <span className={cn("h-6 w-1 shrink-0 rounded-full", difficultyPresentation.classes.solidBg)} />
+            {difficultyPresentation.label}
+          </span>
+          <span className="text-center font-semibold">
+            <span className="sr-only">{t("db.common.level")} </span>
+            <ChartLevel chart={latestChart} />
+          </span>
+          {hasNoteCounts && (
+            <>
+              <span className="text-center font-semibold">
+                <span className="sr-only">{t("db.common.notes")} </span>
+                {totalNotes ?? "—"}
+              </span>
+              <span className={cn(
+                "grid text-center @max-xl:col-span-full @max-xl:row-start-2 @max-xl:mx-1 @max-xl:rounded-[12px] @max-xl:bg-muted/50 @max-xl:py-1.5 @max-xl:text-xs",
+                !hasNoteData && "@max-xl:hidden",
+                hasTouch ? "grid-cols-5" : "grid-cols-4"
+              )}>
+                {noteTypes.map(([label, field]) => (hasTouch || field !== "touchCount") && (
+                  <span key={field}>
+                    <span className="block text-[11px] text-muted-foreground @xl:sr-only">{label} </span>
+                    {hasNoteData ? latestChart[field] ?? "—" : "—"}
+                  </span>
+                ))}
+              </span>
+            </>
+          )}
+          <ChevronRight className="size-4 justify-self-center text-muted-foreground group-hover:text-primary" aria-hidden="true" />
           {latestChart.noteDesigner && (
-            <div className="col-[1/-2] px-3 pb-2 pt-0 h-7 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Pencil className="w-3 h-3" />
-              <span className="font-medium">{t('db.songs.detail.chartDesigner')}</span>
-              <span>{latestChart.noteDesigner}</span>
-            </div>
+            <span className="col-span-full flex flex-wrap items-center gap-x-1.5 px-3 text-xs text-muted-foreground">
+              <Pencil className="size-3" aria-hidden="true" />
+              <span>{t("db.songs.detail.chartDesigner")}</span>
+              <span className="font-medium text-foreground [overflow-wrap:anywhere]">{latestChart.noteDesigner}</span>
+            </span>
           )}
-
-          {/* Score Grid */}
-          {Object.keys(chartScores).length > 0 && (
-            <ScoreGrid
-              charts={charts}
-              scores={chartScores}
-            />
-          )}
-        </div>
+          {Object.keys(chartScores).length > 0 && <ScoreGrid charts={charts} scores={chartScores} />}
+        </button>
       </ResponsiveDialogTrigger>
       <ResponsiveDialogContent className="grid w-full gap-4 lg:max-w-fit">
         <SongChartDialogContent charts={charts} scores={chartScores} standings={standings} />
@@ -295,14 +263,19 @@ function SongAvailability({ regions, userScores }: { regions: SongDetails["regio
 
   return (
     <div className="space-y-3">
-      <h2 className="text-sm font-semibold flex items-center gap-2">
-        <Globe className="w-4 h-4" />
+      <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold tracking-tight">
+        <Globe className="size-4 text-primary" />
         {t('db.songs.detail.availability')}
         {single && <span className="font-normal text-muted-foreground">· {t(`regions.${regions[0].region}`)}</span>}
       </h2>
-      <Tabs value={region} onValueChange={value => setRegion(value as Region)}>
+      <Tabs className="@container" value={region} onValueChange={value => setRegion(value as Region)}>
         <TabsList className={cn("grid w-full", { 2: "grid-cols-2", 3: "grid-cols-3" }[regions.length], single && "hidden")}>
-          {regions.map(r => <TabsTrigger key={r.region} value={r.region}>{t(`regions.${r.region}`)}</TabsTrigger>)}
+          {regions.map(r => (
+            <TabsTrigger key={r.region} value={r.region} aria-label={t(`regions.${r.region}`)}>
+              <span className="@md:hidden">{t(`regions.short.${r.region}`)}</span>
+              <span className="hidden @md:inline">{t(`regions.${r.region}`)}</span>
+            </TabsTrigger>
+          ))}
         </TabsList>
         <TabsContents>
           {regions.map(r => (
@@ -372,7 +345,7 @@ export function SongDetailContent({ songName, artist, slug, type, parentIds, ini
   const allCharts = useMemo(() => {
     return Array.from(chartsByDifficulty.values()).flat();
   }, [chartsByDifficulty]);
-  const hasNoteCounts = supportsGameFeature(game, "note-counts");
+  const hasNoteCounts = supportsGameFeature(game, "note-counts") && allCharts.some(chart => chart.tapCount !== null);
   const hasTouch = allCharts.some(chart => chart.touchCount !== null);
 
   const insights = useMemo((): SongInsights => {
@@ -461,125 +434,99 @@ export function SongDetailContent({ songName, artist, slug, type, parentIds, ini
   return (
     <SongInsightsContext.Provider value={insights}>
     <div className="space-y-6">
-      {/* Cover and basic info */}
-      <div className="flex gap-4">
-        <div className="relative w-24 h-24 max-md:w-20 max-md:h-20 shrink-0 rounded-lg overflow-hidden ring-2 ring-offset-2 ring-offset-background ring-slate-200">
+      <header className="flex items-center gap-4 rounded-2xl bg-primary/[.065] px-4 py-6 sm:gap-7 sm:p-7">
+        <RecordSleeve className="w-[36%] max-w-60 shrink-0">
           <CoverImage
             coverUrl={data.cover}
-            alt={data.songName}
+            alt=""
             fill
             className="object-cover"
-            sizes="(max-width: 767px) 80px, 96px"
+            sizes="(max-width: 640px) 32vw, 192px"
           />
-        </div>
-        <div className="flex-1 min-w-0 my-auto">
-          <h1 className="text-xl max-md:text-md font-bold truncate">{data.songName}</h1>
-          <p className="text-muted-foreground max-md:text-sm truncate">{data.artist}</p>
-          <div className="flex items-center gap-2 mt-2">
-            <ChartTypeBadge typeCode={codeOf(game.id, "chartType", data.type)} size="lg" />
-            <span className="text-xs text-muted-foreground truncate">{data.genre}</span>
+        </RecordSleeve>
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <div className="mb-2 flex flex-wrap items-center gap-2 pr-9">
+            <ChartTypeBadge typeCode={codeOf(game.id, "chartType", data.type)} size="md" />
+            <span className="text-xs font-medium">{data.genre}</span>
           </div>
-        </div>
-      </div>
-
-      {summary && (
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          {t('db.songs.detail.summary', {
-            songName: data.songName,
-            artist: data.artist,
-            genre: data.genre,
-            chartLabel: summary.chartLabel,
-            versionName: summary.versionName,
-            minLevel: summary.minLevel,
-            maxLevel: summary.maxLevel,
-            chartCount: summary.chartCount,
-            bpmFragment: summary.bpmFragment,
-          })}
-        </p>
-      )}
-
-      <section className="flex flex-wrap justify-between gap-y-3">
-        {/* Song Info */}
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          {data.bpm && (
-            <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4" />
-              <h2 className="font-medium text-sm">{t('db.songs.detail.bpm')}</h2>
-              <span>{data.bpm}</span>
+          <h1 className="text-xl leading-tight font-bold tracking-tight text-balance sm:text-3xl">{data.songName}</h1>
+          <p className="mt-1 text-sm text-foreground/80 sm:text-base">{data.artist}</p>
+          <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+            {!!data.bpm && (
+              <div>
+                <dt className="flex items-center gap-1 text-xs text-foreground/75"><Activity className="size-3" />{t("db.songs.detail.bpm")}</dt>
+                <dd className="font-semibold tabular-nums">{data.bpm}</dd>
+              </div>
+            )}
+            <div>
+              <dt className="flex items-center gap-1 text-xs text-foreground/75"><Calendar className="size-3" />{t("db.songs.detail.added")}</dt>
+              <dd className="font-semibold">{addedVersionInfo?.name ?? `Ver. ${data.addedVersion}`}</dd>
             </div>
-          )}
-          <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4" />
-            <h2 className="font-medium text-sm">{t('db.songs.detail.added')}</h2>
-            <span>{addedVersionInfo?.name ?? `Ver. ${data.addedVersion}`}</span>
-          </div>
+          </dl>
         </div>
+      </header>
 
-        {/* Buttons or Links */}
-        <div className="flex flex-wrap gap-2">
-          {showDatabaseLink && (
-            <Button asChild className="rounded-full">
-              <Link href={`/db/songs/${encodeURIComponent(slug)}`} prefetch={false}>
-                <Database className="w-4 h-4" />
-                {t('db.songs.detail.openInDatabase', { brand: game.brand.productName })}
-              </Link>
-            </Button>
-          )}
+      <div className="-mt-2 flex flex-wrap gap-2">
+        {showDatabaseLink && (
+          <Button asChild className="rounded-full">
+            <Link href={`/db/songs/${encodeURIComponent(slug)}`} prefetch={false}>
+              <Database className="w-4 h-4" />
+              {t('db.songs.detail.openInDatabase', { brand: game.brand.productName })}
+            </Link>
+          </Button>
+        )}
+        <Button variant="outline" className="rounded-full bg-background" asChild>
           <Link href={`/db/songs/${slug}`} prefetch={false} onClick={async (e) => {
-            const baseUrl = resolveBaseUrl();
-            navigator.clipboard.writeText(`${baseUrl}/db/songs/${slug}`);
             e.preventDefault();
-            toast.success("Share link copied to clipboard");
-          }} aria-label={t('db.songs.detail.share')}>
-            <Button variant="outline" className="bg-background">
-              <Share className="w-4 h-4" />
-              {t('db.songs.detail.share')}
-            </Button>
+            await navigator.clipboard.writeText(`${resolveBaseUrl()}/db/songs/${slug}`)
+              .then(() => toast.success(tPalette("actions.copiedSongLink")), () => undefined);
+          }}>
+            <Share className="size-4" />
+            {t("db.songs.detail.share")}
           </Link>
-          <Link href={videoSearchURL ?? ""} target="_blank" aria-label={t('db.songs.detail.youtube')}>
-            <Button variant="outline" className="bg-background">
-              {isGameCnExclusive(game) ? (<>
-                <svg role="img" className="w-4 h-4" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
-                  <g>
-                    <path fill="none" d="M0 0h24v24H0z" />
-                    <path d="M18.223 3.086a1.25 1.25 0 0 1 0 1.768L17.08 5.996h1.17A3.75 3.75 0 0 1 22 9.747v7.5a3.75 3.75 0 0 1-3.75 3.75H5.75A3.75 3.75 0 0 1 2 17.247v-7.5a3.75 3.75 0 0 1 3.75-3.75h1.166L5.775 4.855a1.25 1.25 0 1 1 1.767-1.768l2.652 2.652c.079.079.145.165.198.257h3.213c.053-.092.12-.18.199-.258l2.651-2.652a1.25 1.25 0 0 1 1.768 0zm.027 5.42H5.75a1.25 1.25 0 0 0-1.247 1.157l-.003.094v7.5c0 .659.51 1.199 1.157 1.246l.093.004h12.5a1.25 1.25 0 0 0 1.247-1.157l.003-.093v-7.5c0-.69-.56-1.25-1.25-1.25zm-10 2.5c.69 0 1.25.56 1.25 1.25v1.25a1.25 1.25 0 1 1-2.5 0v-1.25c0-.69.56-1.25 1.25-1.25zm7.5 0c.69 0 1.25.56 1.25 1.25v1.25a1.25 1.25 0 1 1-2.5 0v-1.25c0-.69.56-1.25 1.25-1.25z" />
-                  </g>
-                </svg>
-                bilibili 搜索
-              </>) : (<>
-                <svg role="img" className="w-4 h-4" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><title>YouTube</title><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" /></svg>
-                {t('db.songs.detail.youtube')}
-              </>)}
-            </Button>
+        </Button>
+        <Button variant="outline" className="rounded-full bg-background" asChild>
+          <Link href={videoSearchURL ?? ""} target="_blank" rel="noopener noreferrer">
+            {isGameCnExclusive(game) ? (<>
+              <svg role="img" className="w-4 h-4" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+                <g>
+                  <path fill="none" d="M0 0h24v24H0z" />
+                  <path d="M18.223 3.086a1.25 1.25 0 0 1 0 1.768L17.08 5.996h1.17A3.75 3.75 0 0 1 22 9.747v7.5a3.75 3.75 0 0 1-3.75 3.75H5.75A3.75 3.75 0 0 1 2 17.247v-7.5a3.75 3.75 0 0 1 3.75-3.75h1.166L5.775 4.855a1.25 1.25 0 1 1 1.767-1.768l2.652 2.652c.079.079.145.165.198.257h3.213c.053-.092.12-.18.199-.258l2.651-2.652a1.25 1.25 0 0 1 1.768 0zm.027 5.42H5.75a1.25 1.25 0 0 0-1.247 1.157l-.003.094v7.5c0 .659.51 1.199 1.157 1.246l.093.004h12.5a1.25 1.25 0 0 0 1.247-1.157l.003-.093v-7.5c0-.69-.56-1.25-1.25-1.25zm-10 2.5c.69 0 1.25.56 1.25 1.25v1.25a1.25 1.25 0 1 1-2.5 0v-1.25c0-.69.56-1.25 1.25-1.25zm7.5 0c.69 0 1.25.56 1.25 1.25v1.25a1.25 1.25 0 1 1-2.5 0v-1.25c0-.69.56-1.25 1.25-1.25z" />
+                </g>
+              </svg>
+              bilibili 搜索
+            </>) : (<>
+              <svg role="img" className="w-4 h-4" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><title>YouTube</title><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" /></svg>
+              {t('db.songs.detail.youtube')}
+            </>)}
           </Link>
-        </div>
-        <Separator className="mt-2" />
-      </section>
+        </Button>
+      </div>
 
       {/* Charts Grid */}
       {chartsByDifficulty.size > 0 && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-semibold flex items-center gap-2">
-            <Music className="w-4 h-4" />
-            {t('db.songs.detail.charts')}
+        <div className="@container space-y-3">
+          <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">
+            <Music className="size-4 text-primary" />
+            {t("db.songs.detail.charts")}
           </h2>
-
-          <div className={
-            cn("border rounded-md overflow-x-auto grid",
-              !hasNoteCounts ? "grid-cols-[minmax(100px,1fr)_auto_auto]" : hasTouch ? "grid-cols-[minmax(100px,1fr)_auto_1fr_1fr_1fr_1fr_1fr_1fr_auto]" : "grid-cols-[minmax(100px,1fr)_auto_1fr_1fr_1fr_1fr_1fr_auto]")}>
-            {/* Header Row */}
-            <div className="contents text-xs bg-accent/50 font-medium text-muted-foreground">
-              <div className="py-2 px-3 border-b">{t('db.common.difficulty')}</div>
-              <div className="py-2 px-3 text-center border-b">{t('db.common.level')}</div>
-              {hasNoteCounts && <>
-              <div className="py-2 px-3 text-center border-b">{t('db.common.notes')}</div>
-              <div className="py-2 px-3 text-center border-b">Tap</div>
-              <div className="py-2 px-3 text-center border-b">Hold</div>
-              <div className="py-2 px-3 text-center border-b">Slide</div>
-              {hasTouch && <div className="py-2 px-3 text-center border-b">Touch</div>}
-              <div className="py-2 px-3 text-center border-b">Break</div>
-              </>}
-              <div className="py-2 border-b"></div>
+          <div className={cn(
+            "grid border-b",
+            hasNoteCounts
+              ? "grid-cols-[minmax(0,1fr)_3.75rem_3.75rem_1.5rem] @xl:grid-cols-[7.5rem_4rem_4rem_minmax(0,1fr)_1.5rem]"
+              : "grid-cols-[minmax(0,1fr)_5rem_1.5rem]"
+          )}>
+            <div className="col-span-full grid grid-cols-subgrid items-center border-b pb-2 text-center text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">
+              <span className="pl-4 text-left">{t("db.common.difficulty")}</span>
+              <span>{t("db.common.level")}</span>
+              {hasNoteCounts && (
+                <>
+                  <span>{t("db.common.notes")}</span>
+                  <span className={cn("hidden @xl:grid", hasTouch ? "grid-cols-5" : "grid-cols-4")}>
+                    {noteTypes.map(([label, field]) => (hasTouch || field !== "touchCount") && <span key={field}>{label}</span>)}
+                  </span>
+                </>
+              )}
             </div>
 
             {/* Chart Rows */}
@@ -603,6 +550,22 @@ export function SongDetailContent({ songName, artist, slug, type, parentIds, ini
       {activity && <SongPhotos photos={activity.albums} />}
 
       <SongAvailability regions={data.regions} userScores={data.userScores} />
+
+      {summary && (
+        <p className="border-t pt-4 text-sm leading-relaxed text-muted-foreground">
+          {t('db.songs.detail.summary', {
+            songName: data.songName,
+            artist: data.artist,
+            genre: data.genre,
+            chartLabel: summary.chartLabel,
+            versionName: summary.versionName,
+            minLevel: summary.minLevel,
+            maxLevel: summary.maxLevel,
+            chartCount: summary.chartCount,
+            bpmFragment: summary.bpmFragment,
+          })}
+        </p>
+      )}
 
       <RelatedSongs songName={data.songName} artist={data.artist} type={data.type} charts={allCharts} inPlace={!!showDatabaseLink} />
     </div>

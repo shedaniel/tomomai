@@ -116,8 +116,8 @@ function AccountFields() {
         icon={User}
         label={t("usernameSetup.usernameLabel")}
       >
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-sm bg-muted px-3 py-2 rounded-md flex-1 min-w-0 truncate text-foreground">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="min-w-0 flex-1 truncate rounded-full bg-muted px-4 py-2 text-sm font-medium text-foreground">
             {userData?.username ?? "—"}
           </span>
           <Button
@@ -126,7 +126,7 @@ function AccountFields() {
             onClick={() => setUsernameDialogOpen(true)}
             className="shrink-0"
           >
-            <Pencil className="h-4 w-4 mr-2" />
+            <Pencil className="size-4" />
             {t("usernameSetup.changeButton")}
           </Button>
         </div>
@@ -136,7 +136,7 @@ function AccountFields() {
         icon={Mail}
         label={t("common.email")}
       >
-        <span className="font-mono text-sm bg-muted px-3 py-2 rounded-md flex-1 min-w-0 truncate text-foreground">
+        <span className="min-w-0 flex-1 truncate rounded-full bg-muted px-4 py-2 text-sm font-medium text-foreground">
           {userData?.email ?? "—"}
         </span>
       </SettingsField>

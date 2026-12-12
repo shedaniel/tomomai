@@ -1,9 +1,11 @@
 "use client";
 
+import { SongRow } from "./songs/score-row";
 import { MaimaiRatingPlate } from "@/components/games/maimai/rating-plate";
 import { useGame } from "@/components/providers/game-provider";
 import { supportsGameFeature } from "@/lib/games/frontend";
 import type { GameSnapshotData } from "@/lib/games/player-view";
+import { rateScores } from "@/lib/games/ranking";
 import { formatGameRating } from "@/lib/games/presentation";
 import { DescriptionDiscardDialog, ProfileAboutSection } from "@/components/profile-about-section";
 import { PROFILE_PRIVACY_FIELDS } from "@/components/profile-privacy-fields";
@@ -12,20 +14,17 @@ import {
   ProfileVisibilityDialog,
   type VisibilityDraft,
 } from "@/components/profile-visibility-dialog";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { Link } from "@/i18n/navigation";
-import { SPRING_CONFIGS, STAGGER, getTransition } from "@/lib/animation-constants";
 import { resolveBaseUrl } from "@/lib/base-url";
 import { trpc } from "@/lib/trpc-client";
 import type { ProfilePrivacySettings, ProfileSettings } from "@/lib/types";
 import { isR2Url, resolveImageUrl } from "@/lib/images";
 import { Button } from "@tomomai/ui";
 import { Settings2 } from "lucide-react";
-import { motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 function privacySettingsFromProfile(settings: ProfileSettings): ProfilePrivacySettings {
@@ -280,7 +279,7 @@ function ProfileVisibilityBanner({
   const t = useTranslations();
 
   return (
-    <div className="rounded-md bg-muted p-4 ring-2 ring-foreground/20 ring-offset-2 ring-offset-background">
+    <div className="border-t border-border pt-4 [overflow-wrap:anywhere]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {visitableProfileAt ? (
           <div>
@@ -308,7 +307,7 @@ function ProfileVisibilityBanner({
             variant="outline"
             onClick={onOpenSettings}
             disabled={profileSettingsLoading}
-            className="shrink-0 self-center"
+            className="shrink-0 self-start sm:self-center"
           >
             <Settings2 />
             {t("publicProfile.visibilitySettings.trigger")}
@@ -322,92 +321,61 @@ function ProfileVisibilityBanner({
 function PlayerIdentitySummary({ snapshot }: { snapshot: Snapshot }) {
   const game = useGame();
   return (
-    <div className="flex items-center gap-2">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.8, rotate: -5 }}
-        animate={{ opacity: 1, scale: 1, rotate: 0 }}
-        transition={getTransition(SPRING_CONFIGS.default)}
-      >
-        <Image
-          src={resolveImageUrl(snapshot.iconUrl)}
-          unoptimized={isR2Url(snapshot.iconUrl)}
-          alt={snapshot.title}
-          width={80}
-          height={80}
-        />
-      </motion.div>
-      <div className="my-1 flex min-w-0 self-stretch flex-col items-stretch space-y-0.5">
-        <span className="inset-shadow-sm truncate rounded-full bg-secondary px-6 py-1 text-center text-sm text-secondary-foreground">
-          {snapshot.title}
-        </span>
-        <span className="flex items-center self-center text-lg font-medium max-xs:flex-col">
-          <span className="mx-4 flex-1 whitespace-nowrap max-2xs:text-sm max-xs:text-md">
-            {snapshot.displayName}
-          </span>
-          <div className="relative h-[35px] w-[120px] min-w-fit shrink-0 grow-0">
-            {supportsGameFeature(game, "rating-plate") ? (
-              <MaimaiRatingPlate rating={snapshot.rating} version={snapshot.gameVersion} />
-            ) : (
-              <span className="font-mono text-lg font-semibold text-foreground">
-                {formatGameRating(game.id, snapshot.rating)}
-              </span>
-            )}
+    <div className="flex items-center gap-4">
+      <Image
+        src={resolveImageUrl(snapshot.iconUrl)}
+        unoptimized={isR2Url(snapshot.iconUrl)}
+        alt={snapshot.title}
+        width={104}
+        height={104}
+        className="size-20 shrink-0 rounded-full object-cover ring-4 ring-primary/15 @3xl:size-24"
+      />
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">{snapshot.title}</p>
+        <h2 className="my-1 text-3xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{snapshot.displayName}</h2>
+        {supportsGameFeature(game, "rating-plate") && (
+          <div className="relative h-[35px] w-[120px]">
+            <MaimaiRatingPlate rating={snapshot.rating} version={snapshot.gameVersion} />
           </div>
-        </span>
+        )}
       </div>
     </div>
   );
 }
 
-interface PlayerStatisticsBlockProps {
-  snapshot: Snapshot;
-  showPlayCounts: boolean;
-}
-
-function PlayerStatisticsBlock({ snapshot, showPlayCounts }: PlayerStatisticsBlockProps) {
-  const game = useGame().id;
+function PlayerStatisticsBlock({ snapshot, showPlayCounts }: { snapshot: Snapshot; showPlayCounts: boolean }) {
   const t = useTranslations();
-  const isDesktop = useMediaQuery("(min-width: 768px)", { initializeWithValue: false });
+  const stats = [
+    { label: t("common.rating"), value: formatGameRating(snapshot.game, snapshot.rating) },
+    { label: t("common.stars"), value: snapshot.stars },
+    { label: t("dataContent.versionPlays", { count: "" }), value: showPlayCounts ? snapshot.versionPlayCount : null },
+    { label: t("dataContent.totalPlays", { count: "" }), value: showPlayCounts ? snapshot.totalPlayCount : null },
+  ];
 
   return (
-    <div className="rounded-md bg-muted/50 p-4">
-      <h4 className="mb-2 font-medium">{t("dataContent.playerInfo")}</h4>
-      <div className={`grid gap-2 text-sm ${showPlayCounts ? "grid-cols-2" : "grid-cols-1"}`}>
-        <motion.div
-          initial={{ opacity: 0, ...(isDesktop ? { x: -10 } : { y: 10 }) }}
-          animate={{ opacity: 1, x: 0, y: 0 }}
-          transition={getTransition({ delay: STAGGER.slow * 0 })}
-        >
-          {t("dataContent.rating", { rating: formatGameRating(game, snapshot.rating) })}
-        </motion.div>
-        <motion.div
-          initial={{ opacity: 0, ...(isDesktop ? { x: -10 } : { y: 10 }) }}
-          animate={{ opacity: 1, x: 0, y: 0 }}
-          transition={getTransition({ delay: STAGGER.slow * 1 })}
-        >
-          {snapshot.stars != null && t("dataContent.stars", { stars: snapshot.stars })}
-        </motion.div>
-        {showPlayCounts ? (
-          <>
-            <motion.div
-              initial={{ opacity: 0, ...(isDesktop ? { x: -10 } : { y: 10 }) }}
-              animate={{ opacity: 1, x: 0, y: 0 }}
-              transition={getTransition({ delay: STAGGER.slow * 2 })}
-            >
-              {snapshot.versionPlayCount != null && t("dataContent.versionPlays", { count: snapshot.versionPlayCount })}
-            </motion.div>
-            <motion.div
-              initial={{ opacity: 0, ...(isDesktop ? { x: -10 } : { y: 10 }) }}
-              animate={{ opacity: 1, x: 0, y: 0 }}
-              transition={getTransition({ delay: STAGGER.slow * 3 })}
-            >
-              {snapshot.totalPlayCount != null && t("dataContent.totalPlays", { count: snapshot.totalPlayCount })}
-            </motion.div>
-          </>
-        ) : null}
-      </div>
-    </div>
+    <dl className="flex flex-wrap gap-x-5 gap-y-2 @4xl:gap-x-8">
+      {stats.map(({ label, value }, index) => value != null && (
+        <div key={label}>
+          <dt className="text-xs text-muted-foreground">{label.replace(/[:：]\s*$/, "")}</dt>
+          <dd className={`text-xl font-bold tracking-tight tabular-nums @3xl:text-2xl ${index === 0 ? "text-primary" : ""}`}>
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
+}
+
+function selectJackets({ songs, snapshot }: GameSnapshotData) {
+  const ranked = rateScores(snapshot.game, songs, snapshot.gameVersion)
+    .filter(song => song.cover && song.scoreValue > 0 && song.rating > 0)
+    .sort((a, b) => b.rating - a.rating || b.scoreValue - a.scoreValue);
+  const covers = new Set<string>();
+  return ranked.filter(song => {
+    if (covers.has(song.cover)) return false;
+    covers.add(song.cover);
+    return true;
+  }).slice(0, 8);
 }
 
 /** The profile being viewed, and the owner's edits, which DataContent keeps while other tabs are shown. */
@@ -430,11 +398,13 @@ export type PlayerProfile = {
 type InfoCardProps = PlayerProfile & {
   selectedSnapshotData: GameSnapshotData;
   showPlayCounts?: boolean;
+  showHighlights?: boolean;
 };
 
 export function InfoCard({
   selectedSnapshotData,
   showPlayCounts = true,
+  showHighlights = false,
   visitableProfileAt,
   profileUsername,
   profileDescription,
@@ -462,19 +432,26 @@ export function InfoCard({
   });
   const { snapshot } = selectedSnapshotData;
   const aboutUsername = profileUsername ?? snapshot.displayName;
+  const jackets = useMemo(
+    () => showHighlights ? selectJackets(selectedSnapshotData) : [],
+    [showHighlights, selectedSnapshotData],
+  );
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      <ProfileVisibilityBanner
-        visitableProfileAt={visitableProfileAt}
-        isOwner={isOwner}
-        profileSettingsLoading={ownerSettings.profileSettingsLoading}
-        onOpenSettings={ownerSettings.visibility.openSettings}
-      />
-      <div className="grid gap-4 md:gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:items-start">
+    <div className="@container space-y-6">
+      <section className="flex flex-wrap items-center justify-between gap-5 border-b pb-5">
         <PlayerIdentitySummary snapshot={snapshot} />
         <PlayerStatisticsBlock snapshot={snapshot} showPlayCounts={showPlayCounts} />
-      </div>
+      </section>
+      {jackets.length > 0 && (
+        <ol className="space-y-0.5">
+          {jackets.map((song, index) => (
+            <li key={song.songId}>
+              <SongRow song={song} index={index} />
+            </li>
+          ))}
+        </ol>
+      )}
       <ProfileAboutSection
         username={aboutUsername}
         profileUserId={profileUserId}
@@ -486,6 +463,12 @@ export function InfoCard({
         profileSettingsLoading={ownerSettings.profileSettingsLoading}
         onDescriptionDraftChange={onDescriptionDraftChange}
         controller={ownerSettings.description}
+      />
+      <ProfileVisibilityBanner
+        visitableProfileAt={visitableProfileAt}
+        isOwner={isOwner}
+        profileSettingsLoading={ownerSettings.profileSettingsLoading}
+        onOpenSettings={ownerSettings.visibility.openSettings}
       />
       <ProfileVisibilityDialog
         profileSettings={ownerSettings.profileSettings}

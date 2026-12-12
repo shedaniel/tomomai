@@ -26,9 +26,8 @@ import { RegionSwitcher } from "./region-switcher";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from "@tomomai/ui";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@tomomai/ui";
 import { Separator } from "@tomomai/ui";
-import { motion, AnimatePresence } from "motion/react";
-import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-height";
-import { SPRING_CONFIGS, getTransition } from "@/lib/animation-constants";
+import { AnimatePresence } from "motion/react";
+import { Expand } from "@/components/animate-ui/primitives/effects/expand";
 
 import { triggerHaptic } from "@tomomai/ui/haptics";
 import { Locale, setLocaleCookie } from "@/i18n/locale";
@@ -96,16 +95,18 @@ function NavbarButtons({ currentTab }: { currentTab: CurrentTab }) {
       <Fragment key={tab}>
         <Button
           size="sm"
+          variant="tonal"
           className="h-10 md:hidden max-xs:w-10"
           asChild
         >
-          <Link href={TAB_LINKS[tab]} className="md:hidden max-xs:rounded-full xs:px-4!">
+          <Link href={TAB_LINKS[tab]} aria-label={t(`header.tabs.${tab}`)} className="md:hidden max-xs:rounded-full xs:px-4!">
             {TAB_ICONS[tab]}
             <span className="max-xs:hidden">{t(`header.tabs.${tab}`)}</span>
           </Link>
         </Button>
         <Button
           size="sm"
+          variant="tonal"
           className="h-8 px-3 py-0 max-md:hidden"
           asChild
         >
@@ -160,13 +161,13 @@ function DrawerLocaleSwitcher({ drawerItemClass }: { drawerItemClass: string }) 
 
   return (
     <div className="flex flex-col">
-      <button className={cn(drawerItemClass)} onClick={() => { triggerHaptic("light"); setExpanded(v => !v); }}>
+      <button aria-expanded={expanded} className={cn(drawerItemClass)} onClick={() => { triggerHaptic("light"); setExpanded(v => !v); }}>
         <Languages className="h-4 w-4" />
         <span className="flex-1 text-left">{t('common.language')}</span>
-        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", expanded && "rotate-180")} />
+        <ChevronDown className={cn("h-4 w-4 text-muted-foreground motion-safe:transition-transform", expanded && "rotate-180")} />
       </button>
-      <AutoHeight deps={[expanded]}>
-        <div className={cn("flex flex-col", !expanded && "max-h-0")}>
+      <Expand open={expanded}>
+        <div className="flex flex-col">
           {LANGUAGES.map((language) => {
             const value = language.value || "auto";
             const isSelected = locale === (language.value || undefined);
@@ -182,7 +183,7 @@ function DrawerLocaleSwitcher({ drawerItemClass }: { drawerItemClass: string }) 
             );
           })}
         </div>
-      </AutoHeight>
+      </Expand>
     </div>
   );
 }
@@ -194,13 +195,13 @@ function DrawerRegionSwitcher({ value, onChange, drawerItemClass }: { value: Reg
 
   return (
     <div className="flex flex-col">
-      <button className={cn(drawerItemClass)} onClick={() => { triggerHaptic("light"); setExpanded(v => !v); }}>
+      <button aria-expanded={expanded} className={cn(drawerItemClass)} onClick={() => { triggerHaptic("light"); setExpanded(v => !v); }}>
         <Flag className="h-4 w-4" />
         <span className="flex-1 text-left">{t('common.region')}</span>
-        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", expanded && "rotate-180")} />
+        <ChevronDown className={cn("h-4 w-4 text-muted-foreground motion-safe:transition-transform", expanded && "rotate-180")} />
       </button>
-      <AutoHeight deps={[expanded]}>
-        <div className={cn("flex flex-col", !expanded && "max-h-0")}>
+      <Expand open={expanded}>
+        <div className="flex flex-col">
           {regions.map((region) => {
             const isSelected = value === region;
             return (
@@ -216,7 +217,7 @@ function DrawerRegionSwitcher({ value, onChange, drawerItemClass }: { value: Reg
             );
           })}
         </div>
-      </AutoHeight>
+      </Expand>
     </div>
   );
 }
@@ -251,7 +252,7 @@ function UserIcon({ user, menu, onAbout, onTheme, onDiscordInvite, onSignIn }: P
     </Button>
   );
 
-  const drawerItemClass = "flex items-center gap-3 w-full px-2 py-2.5 max-xs:text-sm text-[15px] rounded-md hover:bg-muted transition-colors";
+  const drawerItemClass = "flex items-center gap-3 w-full px-2 py-2.5 max-xs:text-sm text-[15px] rounded-md hover:bg-muted";
 
   return (
     <>
@@ -575,20 +576,15 @@ export function Header({ currentTab, showDiscordBanner = true, customThemesEnabl
 
   return (
     <>
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center space-x-1 max-md:space-x-2">
-          <Link href="/" className="shrink-0">
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              transition={getTransition(SPRING_CONFIGS.snappy)}
-            >
-              <BrandLogo section={currentTab} height={44} priority />
-            </motion.div>
+      <div className="flex items-center justify-between gap-2 mb-8">
+        <div className="flex min-w-0 items-center space-x-1 max-md:space-x-2">
+          <Link href="/" className="min-w-0 max-w-44 [&_img]:h-auto!">
+            <BrandLogo section={currentTab} height={44} priority />
           </Link>
           <NavbarButtons currentTab={currentTab} />
         </div>
 
-        <div className="flex items-center space-x-4 max-md:space-x-2">
+        <div className="flex items-center space-x-2 lg:space-x-4">
           <SearchButton />
           {!isGameCnExclusive(game) && <div className="max-md:hidden"><LocaleSwitcher /></div>}
           {user?.menu && game.regions.length > 1 && <div className="max-md:hidden"><RegionSwitcher header={true} value={user.menu.selectedRegion} onChange={user.menu.onRegionChange} /></div>}

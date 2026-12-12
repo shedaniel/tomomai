@@ -132,10 +132,10 @@ export function SongChartDialogContent({ charts, scores, standings }: { charts: 
   const chart = charts.find(c => c.region === region)!;
   const difficulty = getGameDifficulty(game.id, codeOf(game.id, "difficulty", chart.difficulty));
   return <Tabs value={region} onValueChange={value => setRegion(value as Region)} className="gap-3">
-    <div className="flex items-center justify-between gap-3 md:pr-8">
+    <div className="flex flex-wrap items-center justify-between gap-3 md:pr-8">
       <ResponsiveDialogTitle>
         <span className={cn("font-bold mr-2", difficulty.classes.text)}>{difficulty.label}</span>
-        <ChartLevel chart={chart} variant="split" />
+        <ChartLevel chart={chart} />
       </ResponsiveDialogTitle>
       {charts.length > 1 && <TabsList className="h-8 shrink-0">
         {charts.map(c => <TabsTrigger key={c.region} value={c.region} className="px-3 text-xs">{t(`regions.short.${c.region}`)}</TabsTrigger>)}

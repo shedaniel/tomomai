@@ -9,7 +9,7 @@ import { getVersion } from "@/lib/games/versions";
 import { trpc } from "@/lib/trpc-client";
 import { cn } from "@/lib/utils";
 import { LayoutGrid, LayoutList, Music, Search } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -48,6 +48,7 @@ function QueryParamSync({ onQuery }: { onQuery: (query: string) => void }) {
 export function SongsList(_: SongsListProps = {}) {
   const game = useGame();
   const t = useTranslations();
+  const format = useFormatter();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -69,7 +70,6 @@ export function SongsList(_: SongsListProps = {}) {
     setSearchQuery(query);
     setDebouncedSearchQuery(query);
   }, []);
-  const [searchBoxFocused, setSearchBoxFocused] = useState(false);
   const [mounted, setMounted] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -87,7 +87,7 @@ export function SongsList(_: SongsListProps = {}) {
     setMounted(true);
   }, []);
 
-  const [displayMode, setDisplayMode] = useState<"grid" | "list">("grid");
+  const [displayMode, setDisplayMode] = useState<"grid" | "list">("list");
   const [groupMode, setGroupMode] = useState<GroupMode>("none");
   const [filters, setFilters] = useState<UniqueSongFilter[]>([]);
 
@@ -208,8 +208,8 @@ export function SongsList(_: SongsListProps = {}) {
   }, [groupMode, game]);
 
   const renderGroupHeader = (key: string) => (
-    <div className="col-span-full mt-4 pb-2 first:pt-0">
-      <h3 className="font-semibold text-lg text-foreground/90 border-b border-border/50 pb-1">{key}</h3>
+    <div className="col-span-full mt-5 first:mt-0">
+      <h3 className="border-b pb-2 text-xl font-bold tracking-tight [overflow-wrap:anywhere]">{key}</h3>
     </div>
   );
 
@@ -218,41 +218,44 @@ export function SongsList(_: SongsListProps = {}) {
   }
 
   return (
-    <main className="space-y-6 pb-16 pt-3" role="main" data-nosnippet>
+    <main className="space-y-5 pb-16" role="main" data-nosnippet>
       <Suspense fallback={null}>
         <QueryParamSync onQuery={applyQueryParam} />
       </Suspense>
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("db.songs.heading")}</h1>
-        <p className="text-sm text-muted-foreground max-w-3xl leading-relaxed">
+      <header className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h1 className="text-3xl font-bold tracking-[-0.045em] sm:text-4xl">{t("db.songs.heading")}</h1>
+          <span aria-live="polite" className="text-xl font-semibold tabular-nums tracking-tight text-primary sm:text-2xl">
+            {filteredSongs && format.number(filteredSongs.length)}
+          </span>
+        </div>
+        <p className="max-w-xl text-sm leading-relaxed text-pretty text-muted-foreground">
           {t("db.songs.metadata.description", { game: t("db.songs.gameName") })}
         </p>
       </header>
 
-      <header className="flex flex-col gap-4">
-        <div className="flex gap-2">
-          <div className="relative flex-1 h-10" onClick={() => searchInputRef.current?.focus()}>
+      <header className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative h-11 min-w-0 sm:flex-1" onClick={() => searchInputRef.current?.focus()}>
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
               type="search"
               placeholder={t("db.songs.searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 h-full"
+              className="h-11 rounded-full bg-muted/50 pl-10 shadow-none"
               aria-label={t("db.songs.searchPlaceholder")}
-              onFocus={() => setSearchBoxFocused(true)}
-              onBlur={() => setSearchBoxFocused(false)}
               ref={searchInputRef}
             />
           </div>
 
-          <div className="flex items-stretch gap-2 h-10" role="group" aria-label="Display options">
+          <div className="flex h-11 items-stretch gap-2">
             <Select value={groupMode} onValueChange={(v) => setGroupMode(v as GroupMode)}>
-              <SelectTrigger className={cn("w-[200px] max-xs:w-[100px] h-full transition-all duration-200 truncate", searchBoxFocused && "max-sm:w-10")} aria-label={t("db.songs.filter.groupBy")}>
+              <SelectTrigger className="h-full min-w-0 flex-1 truncate rounded-full shadow-none sm:w-48" aria-label={t("db.songs.filter.groupBy")}>
                 <SelectValue placeholder={t("db.songs.filter.groupBy")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">{tGroups("none")}</SelectItem>
+                <SelectItem value="none">{tFilter("groupBy")} · {tGroups("none")}</SelectItem>
                 <SelectItem value="noteDesigner">{tGroups("noteDesigner")}</SelectItem>
                 <SelectItem value="level_asc">{tGroups("levelAsc")}</SelectItem>
                 <SelectItem value="level_desc">{tGroups("levelDesc")}</SelectItem>
@@ -263,17 +266,17 @@ export function SongsList(_: SongsListProps = {}) {
               </SelectContent>
             </Select>
 
-            <div className="flex items-center rounded-md border border-border p-px" role="radiogroup" aria-label="View mode">
+            <div className="flex items-center rounded-full bg-muted p-1" role="group" aria-label={t("db.types.songs")}>
               <Button
                 variant="ghost"
                 size="sm"
                 className={cn(
-                  "rounded-none rounded-l-md h-full px-3 transition-colors",
+                  "h-full rounded-full px-3",
                   displayMode === "grid" && "bg-primary hover:bg-primary/80 text-primary-foreground hover:text-primary-foreground"
                 )}
                 onClick={() => setDisplayMode("grid")}
                 aria-pressed={displayMode === "grid"}
-                aria-label="Grid view"
+                aria-label={t("dataContent.displayModes.grid")}
               >
                 <LayoutGrid className="w-4 h-4" />
               </Button>
@@ -281,12 +284,12 @@ export function SongsList(_: SongsListProps = {}) {
                 variant="ghost"
                 size="sm"
                 className={cn(
-                  "rounded-none rounded-r-md h-full px-3 transition-colors",
+                  "h-full rounded-full px-3",
                   displayMode === "list" && "bg-primary hover:bg-primary/80 text-primary-foreground hover:text-primary-foreground"
                 )}
                 onClick={() => setDisplayMode("list")}
                 aria-pressed={displayMode === "list"}
-                aria-label="List view"
+                aria-label={t("dataContent.displayModes.list")}
               >
                 <LayoutList className="w-4 h-4" />
               </Button>
@@ -302,7 +305,7 @@ export function SongsList(_: SongsListProps = {}) {
             categories={filterCategories}
             applyFilters={applyFilters}
             getFilterLabel={getFilterLabel}
-            triggerClassName="bg-background"
+            triggerClassName="min-w-0 rounded-full bg-background shadow-none"
           />
         )}
       </header>
@@ -320,7 +323,7 @@ export function SongsList(_: SongsListProps = {}) {
       )}
 
       {filteredSongs && filteredSongs.length > 0 && displayMode === "grid" && (
-        <section aria-label="Songs grid" className="grid grid-cols-3 xs:grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-3">
+        <section aria-label={t("db.types.songs")} className="grid grid-cols-2 gap-x-4 gap-y-7 min-[520px]:grid-cols-3 md:grid-cols-4 md:gap-x-5 lg:grid-cols-5 xl:grid-cols-6">
           {visibleSongs?.map((song, index) => {
             const currentGroup = getGroupKey(song);
             const prevGroup = index > 0 ? getGroupKey(visibleSongs![index - 1]) : null;
@@ -338,12 +341,11 @@ export function SongsList(_: SongsListProps = {}) {
               </div>
             );
           })}
-          {hasMore && <div ref={sentinelRef} className="col-span-full h-4" aria-hidden="true" />}
         </section>
       )}
 
       {filteredSongs && filteredSongs.length > 0 && displayMode === "list" && (
-        <section aria-label="Songs list" className="space-y-1">
+        <section aria-label={t("db.types.songs")} className="min-w-0 space-y-0.5">
           {visibleSongs?.map((song, index) => {
             const currentGroup = getGroupKey(song);
             const prevGroup = index > 0 ? getGroupKey(visibleSongs![index - 1]) : null;
@@ -361,9 +363,9 @@ export function SongsList(_: SongsListProps = {}) {
               </div>
             );
           })}
-          {hasMore && <div ref={sentinelRef} className="h-4" aria-hidden="true" />}
         </section>
       )}
+      {hasMore && <div ref={sentinelRef} className="h-4" aria-hidden="true" />}
     </main>
   );
 }

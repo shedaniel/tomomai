@@ -54,7 +54,6 @@ export function ExpandedSongDetails({ publicId }: { publicId: string }) {
       </div>
 
       <motion.div
-        whileHover={{ scale: 1.02, y: -2 }}
         whileTap={{ scale: 0.98 }}
         transition={getTransition(SPRING_CONFIGS.snappy)}
       >

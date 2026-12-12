@@ -3,7 +3,7 @@ import { MAIMAI_CODES, codeToComboStatus, codeToSyncStatus, comboStatusToCode, d
 
 import { useGame } from "@/components/providers/game-provider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@tomomai/ui/select-friendly";
-import { Progress, TooltipFriendly, TooltipFriendlyContent, TooltipFriendlyTrigger, useTooltipFriendly } from "@tomomai/ui";
+import { TooltipFriendly, TooltipFriendlyContent, TooltipFriendlyTrigger, useTooltipFriendly } from "@tomomai/ui";
 import { Button } from "@tomomai/ui";
 import { MAIMAI_GRADES } from "@/lib/games/maimai/grades";
 import { MAIMAI_PLATE_DIFFICULTIES, MAIMAI_PLATE_REQUIREMENTS, MAIMAI_PLATE_TYPES, type MaimaiPlateDifficulty, type MaimaiPlateType } from "@/lib/games/maimai/plates";
@@ -11,12 +11,12 @@ import { getGameDifficulty } from "@/lib/games/presentation";
 import { getVersion } from "@/lib/games/versions";
 import type { Region } from "@/lib/games/ids";
 import { trpc } from "@/lib/trpc-client";
-import { ArrowLeft, Award, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import { ArrowLeft, Award, ChartColumn, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { StatsCardSkeleton } from "./stats-card.skeleton";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { STAGGER } from "@/lib/animation-constants";
+import { getTransition, STAGGER } from "@/lib/animation-constants";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { SongGridCard } from "@/components/player/songs/score-grid-card";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-height";
@@ -123,6 +123,47 @@ function tierSegments(row: Counts, tiers: Tier[], field: "grades" | "fc" | "fs")
   }));
 }
 
+function GradeSummary({ row }: { row: LevelRow }) {
+  const t = useTranslations("playerStats");
+  const format = useFormatter();
+  const grades = MAIMAI_GRADES.map(({ label }) => ({
+    label,
+    count: row.grades[label] ?? 0,
+    color: GRADE_TIERS.find(tier => tier.includes.includes(label))?.color ?? "bg-zinc-400",
+  })).filter(grade => grade.count > 0);
+
+  return (
+    <section className="grid items-center gap-4 border-y py-5 @xl:grid-cols-[auto_1fr] @xl:gap-8">
+      <div className="flex flex-wrap items-baseline gap-x-2 @xl:block">
+        <h3 className="text-sm font-semibold">{t("played")}</h3>
+        <p className="flex items-baseline gap-2 tabular-nums">
+          <strong className="text-3xl tracking-tight text-primary">{format.number(row.played)}</strong>
+          <span className="text-sm text-muted-foreground">/ {t("chartCount", { count: row.charts })}</span>
+        </p>
+      </div>
+      {grades.length > 0 && (
+        <div className="min-w-0 space-y-3">
+          <div aria-hidden className="flex h-4 overflow-hidden rounded-full">
+            {grades.map(({ label, count, color }) => (
+              <span key={label} className={cn("border-r border-background last:border-0", color)} style={{ flex: count }} />
+            ))}
+          </div>
+          <dl aria-label={t("achievementGrades")} className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs tabular-nums">
+            {grades.map(({ label, count, color }) => (
+              <div key={label} className="flex items-center gap-1.5">
+                <dt className="flex items-center gap-1 font-medium">
+                  <span className={cn("size-2 rounded-full", color)} />{label}
+                </dt>
+                <dd className="font-bold">{format.number(count)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function TierBreakdown({ row, segments }: { row: LevelRow; segments: ReturnType<typeof tierSegments> }) {
   const { isTouch } = useTooltipFriendly();
   const percent = (count: number) => row.charts > 0 ? (count / row.charts) * 100 : 0;
@@ -168,7 +209,7 @@ function StatsBar({ row, tiers, field, className }: { row: LevelRow; tiers: Tier
             {segments.map(segment => segment.count > 0 && (
               <div
                 key={segment.tier.key}
-                className={cn("h-full transition-[width] duration-500 ease-out", segment.tier.color)}
+                className={cn("h-full motion-safe:transition-[width] motion-safe:duration-300 ease-out", segment.tier.color)}
                 style={{ width: `${percent(segment.count)}%` }}
               />
             ))}
@@ -229,16 +270,16 @@ function StatsSection({ title, breakdown, tiers, field }: {
   const rowMotion = (index: number) => ({
     initial: { opacity: 0, x: -10 },
     animate: { opacity: 1, x: 0 },
-    transition: { duration: 0.2, delay: STAGGER.calculateDelay(index, 0.03) },
+    transition: getTransition({ duration: 0.2, delay: STAGGER.calculateDelay(index, 0.03) }),
   });
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{title}</h3>
+        <h3 className="text-base font-semibold tracking-tight">{title}</h3>
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
           {tierSegments(all, tiers, field).map(({ tier, cumulative }) => (
             <span key={tier.key} className="inline-flex items-center gap-1.5">
-              <span className={cn("h-2.5 w-2.5 rounded-sm", tier.color)} />
+              <span className={cn("size-2 rounded-full", tier.color)} />
               <span className="font-medium">{tier === PLAYED_TIER ? t("played") : tier.label}</span>
               <span className="text-muted-foreground tabular-nums">
                 {all.charts > 0 ? ((cumulative / all.charts) * 100).toFixed(0) : 0}%
@@ -248,7 +289,7 @@ function StatsSection({ title, breakdown, tiers, field }: {
         </div>
       </div>
       <div className="space-y-2.5">
-        <motion.div {...rowMotion(0)} className={cn(ROW_GRID, "pb-2.5 border-b border-dashed")}>
+        <motion.div {...rowMotion(0)} className={cn(ROW_GRID, "pb-2.5 border-b")}>
           <StatsRowContent row={all} tiers={tiers} field={field} emphasized />
         </motion.div>
         {top.map((row, index) => (
@@ -263,7 +304,7 @@ function StatsSection({ title, breakdown, tiers, field }: {
               onClick={() => setExpanded(value => !value)}
               aria-expanded={expanded}
               aria-label={t(expanded ? "collapseLevels" : "expandLevels", { level: rest[0]?.key ?? "" })}
-              className={cn(ROW_GRID, "w-[calc(100%+1rem)] -mx-2 px-2 py-1 rounded-md transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+              className={cn(ROW_GRID, "w-[calc(100%+1rem)] -mx-2 px-2 py-1 rounded-xl hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
             >
               <StatsRowContent
                 row={group}
@@ -272,7 +313,7 @@ function StatsSection({ title, breakdown, tiers, field }: {
                 label={
                   <span className="inline-flex items-center gap-1">
                     {group.label}
-                    <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-300 ease-out", expanded && "rotate-180")} />
+                    <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-200", expanded && "rotate-180")} />
                   </span>
                 }
               />
@@ -284,7 +325,7 @@ function StatsSection({ title, breakdown, tiers, field }: {
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+                  transition={getTransition({ duration: 0.24, ease: [0.4, 0, 0.2, 1] })}
                   className="overflow-hidden"
                 >
                   <div className="relative space-y-2.5 pt-2.5 before:absolute before:left-1 before:top-2.5 before:bottom-1 before:w-px before:bg-border">
@@ -293,7 +334,7 @@ function StatsSection({ title, breakdown, tiers, field }: {
                         key={row.key}
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.2, delay: 0.05 + index * 0.025 }}
+                        transition={getTransition({ duration: 0.18, delay: STAGGER.calculateDelay(index, 0.015, 0.08) })}
                         className={ROW_GRID}
                       >
                         <StatsRowContent row={row} tiers={tiers} field={field} nested />
@@ -423,27 +464,27 @@ function PlatesGrid({ data, selectedVersion, region, snapshotId }: PlatesGridPro
             key={plateType}
             initial={{ opacity: 0, ...(isDesktop ? { x: -10 } : { y: 10 }) }}
             animate={{ opacity: 1, x: 0, y: 0 }}
-            transition={{
+            transition={getTransition({
               duration: 0.3,
               delay: STAGGER.calculateDelay(plateIndex, 0.08),
               ease: [0.4, 0, 0.2, 1],
-            }}
+            })}
             className="space-y-3"
           >
             <div className="flex items-center gap-2 sm:gap-3">
               <div className={cn(
-                "flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 text-xl sm:text-2xl font-bold bg-muted rounded-sm border-2 flex-shrink-0",
+                "flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 text-xl sm:text-2xl font-bold bg-primary/10 text-primary rounded-full shrink-0",
                 plateLabel.length === 2 && "text-base sm:text-lg"
               )}>
                 {plateLabel}
               </div>
               <div className="min-w-0">
-                <h4 className="font-semibold text-sm sm:text-base truncate">{plateDescription}</h4>
+                <h4 className="font-semibold text-sm sm:text-base text-pretty">{plateDescription}</h4>
               </div>
             </div>
 
             <div className="space-y-2">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 @2xl:grid-cols-4 gap-3">
                 {MAIMAI_PLATE_DIFFICULTIES.map((difficulty) => {
                   const count = progress[plateType][difficulty] || 0;
                   const total = totalSongs[difficulty] || 0;
@@ -464,29 +505,28 @@ function PlatesGrid({ data, selectedVersion, region, snapshotId }: PlatesGridPro
                         }
                       }}
                       disabled={notMeetingCount === 0}
-                      className={`p-3 sm:p-4 rounded-lg border-2 transition-all duration-200 text-left relative group ${isComplete
-                        ? `${diffColor.border} bg-gradient-to-br from-green-500/20 to-emerald-500/20`
-                        : isExpanded
-                          ? `${diffColor.border} bg-muted`
-                          : "border-border bg-muted/50 hover:bg-muted hover:border-muted-foreground/30"
-                        } ${notMeetingCount > 0 ? "cursor-pointer active:scale-95" : "cursor-default"}`}
-                    >
-                      <div className="text-center space-y-1 sm:space-y-2">
-                        <div className={`text-[10px] sm:text-xs font-bold uppercase ${diffColor.text}`}>
-                          {difficultyLabel}
-                        </div>
-                        <div className="text-xl sm:text-2xl font-bold">
-                          {count}
-                          <span className="text-xs sm:text-sm text-muted-foreground">/{total}</span>
-                        </div>
-                        <Progress value={percentage} className="h-1" />
-                      </div>
-                      {notMeetingCount > 0 && (
-                        <ChevronRight
-                          className={`absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 h-5 w-5 sm:h-6 sm:w-6 text-muted-foreground transition-all duration-300 ease-out ${isExpanded ? "rotate-90" : "group-hover:translate-x-1"
-                            }`}
-                        />
+                      type="button"
+                      aria-expanded={notMeetingCount > 0 ? isExpanded : undefined}
+                      className={cn(
+                        "group min-w-0 space-y-2 rounded-xl p-3 text-left ring-1 ring-inset enabled:cursor-pointer enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary",
+                        isExpanded || isComplete ? cn("bg-muted/60 ring-2", diffColor.ring) : "ring-border",
                       )}
+                    >
+                      <span className="flex items-center justify-between gap-1">
+                        <span className="flex min-w-0 items-center gap-2 text-xs font-semibold">
+                          <span className={cn("ml-0.5 size-2 shrink-0 rounded-full ring-2", diffColor.ring)} />
+                          {difficultyLabel}
+                        </span>
+                        {notMeetingCount > 0 && (
+                          <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground motion-safe:transition-transform", isExpanded && "rotate-90")} />
+                        )}
+                      </span>
+                      <span className="block text-xl font-bold tabular-nums">
+                        {count}<span className="ml-1 text-xs font-medium text-muted-foreground">/ {total}</span>
+                      </span>
+                      <span className="block h-1.5 overflow-hidden rounded-full bg-muted-foreground/15">
+                        <span className={cn("block h-full rounded-full", diffColor.solidBg)} style={{ width: percentage + "%" }} />
+                      </span>
                     </button>
                   );
                 })}
@@ -501,15 +541,13 @@ function PlatesGrid({ data, selectedVersion, region, snapshotId }: PlatesGridPro
                   return (
                     <motion.div
                       key={`${plateType}-${difficulty}-expanded`}
-                      initial={{ opacity: 0, height: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, height: "auto", scale: 1 }}
-                      exit={{ opacity: 0, height: 0, scale: 0.95 }}
-                      transition={{
-                        duration: 0.4,
-                        ease: [0.4, 0, 0.2, 1],
-                      }}
+                      className="overflow-clip"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={getTransition({ duration: 0.24, ease: [0.4, 0, 0.2, 1] })}
                     >
-                      <div className="bg-muted/30 rounded-lg border border-border">
+                      <div className="rounded-2xl border border-border">
                         <AutoHeight deps={[isSongsLoading, plateSongs]} className="p-3 sm:p-4">
                           <h5 className="text-xs sm:text-sm font-semibold mb-2 sm:mb-3">
                             {t('playerStats.songsNotMeeting', { requirement: t(`playerStats.plates.${plateType}`) })}
@@ -519,7 +557,7 @@ function PlatesGrid({ data, selectedVersion, region, snapshotId }: PlatesGridPro
                               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                             </div>
                           ) : plateSongs && plateSongs.length > 0 ? (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-3">
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-6 @md:grid-cols-3 @2xl:grid-cols-4 @4xl:grid-cols-5">
                               {plateSongs.map((song) => (
                                 <SongGridCard key={song.songId} song={song} />
                               ))}
@@ -614,17 +652,40 @@ export function StatsCard({ region, snapshotId, showScoreDetails, showPlates }: 
     );
   }
 
+  const showingPlates = showPlates && viewMode === "plates";
+  const version = showingPlates && selectedVersion === "all"
+    ? availableVersions.at(-1)?.id ?? selectedVersion
+    : selectedVersion;
+
   return (
-    <div className="space-y-6">
+    <div className="@container space-y-5">
       <div>
-        <h2 className="text-lg font-semibold">{t('playerStats.title')}</h2>
-        <div className="flex flex-col sm:flex-row gap-2 mt-4">
-          <Select value={selectedVersion} onValueChange={setSelectedVersion}>
-            <SelectTrigger className="w-full sm:w-[200px]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight">
+            <ChartColumn className="size-5 text-primary" />
+            {t('playerStats.title')}
+          </h2>
+          {showPlates && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setViewMode(viewMode === "stats" ? "plates" : "stats")}
+            >
+              {viewMode === "plates" ? (
+                <><ArrowLeft />{t('playerStats.backToStats')}</>
+              ) : (
+                <><Award />{t('playerStats.viewPlatesProgress')}</>
+              )}
+            </Button>
+          )}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Select value={version} onValueChange={setSelectedVersion}>
+            <SelectTrigger aria-label={t("playerStats.selectVersion")} className="min-w-0 flex-1 @lg:w-48 @lg:flex-none">
               <SelectValue placeholder={t('playerStats.selectVersion')} />
             </SelectTrigger>
             <SelectContent label={t('playerStats.selectVersion')}>
-              <SelectItem value="all">{t('playerStats.allVersions')}</SelectItem>
+              {!showingPlates && <SelectItem value="all">{t('playerStats.allVersions')}</SelectItem>}
               {availableVersions.map(version => (
                 <SelectItem key={version.id} value={version.id}>
                   {version.name}
@@ -635,7 +696,7 @@ export function StatsCard({ region, snapshotId, showScoreDetails, showPlates }: 
 
           {viewMode === "stats" && (
             <Select value={selectedDifficulty} onValueChange={setSelectedDifficulty}>
-              <SelectTrigger className="w-full sm:w-[200px]">
+              <SelectTrigger aria-label={t("playerStats.selectDifficulty")} className="min-w-0 flex-1 @lg:w-48 @lg:flex-none">
                 <SelectValue placeholder={t('playerStats.selectDifficulty')} />
               </SelectTrigger>
               <SelectContent label={t('playerStats.selectDifficulty')}>
@@ -648,34 +709,11 @@ export function StatsCard({ region, snapshotId, showScoreDetails, showPlates }: 
               </SelectContent>
             </Select>
           )}
-
-          <div className="flex-1" />
-
-          {showPlates && (
-            <Button
-              variant={viewMode === "plates" ? "outline" : "default"}
-              size="sm"
-              onClick={() => setViewMode(viewMode === "stats" ? "plates" : "stats")}
-              className="w-full sm:w-auto"
-            >
-              {viewMode === "plates" ? (
-                <>
-                  <ArrowLeft className="h-4 w-4 mr-2" />
-                  {t('playerStats.backToStats')}
-                </>
-              ) : (
-                <>
-                  <Award className="h-4 w-4 mr-2" />
-                  {t('playerStats.viewPlatesProgress')}
-                </>
-              )}
-            </Button>
-          )}
         </div>
       </div>
       <div className="space-y-8">
-        {showPlates && viewMode === "plates" ? (
-          <PlatesGrid data={data} selectedVersion={selectedVersion} region={region} snapshotId={snapshotId} />
+        {showingPlates ? (
+          <PlatesGrid key={version} data={data} selectedVersion={version} region={region} snapshotId={snapshotId} />
         ) : (
           <>
             {!levelBreakdown || levelBreakdown.all.charts === 0 ? (
@@ -684,6 +722,7 @@ export function StatsCard({ region, snapshotId, showScoreDetails, showPlates }: 
               </p>
             ) : (
               <>
+                <GradeSummary row={levelBreakdown.all} />
                 <StatsSection title={t('playerStats.achievementGrades')} breakdown={levelBreakdown} tiers={GRADE_TIERS} field="grades" />
                 {showScoreDetails && (
                   <>
