@@ -905,7 +905,7 @@
       "tryNew": "尝试新谱面"
     },
     "target": "目标",
-    "peerTypical": "同水平玩家通常达到 {score}",
+    "peerTypical": "同水平玩家中位数 {score}",
     "noUnplayed": "暂无可推荐的新谱面",
     "noUnplayedDescription": "目前没有未玩过的谱面能提升你的 R 值。",
     "loadError": "无法加载推荐，请稍后再试。",

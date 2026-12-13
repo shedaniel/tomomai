@@ -119,7 +119,7 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
   // Daily plays state
   const [chosenDay, setSelectedDay] = useState<string | undefined>(initialParams.day);
   const [dailyImageKey, setDailyImageKey] = useState(0);
-  const [dailyIsLoading, setDailyIsLoading] = useState(true);
+  const [loadedDailyUrl, setLoadedDailyUrl] = useState<string | null>(null);
   const [dailyUrlExtra, setDailyUrlExtra] = useState<Record<string, string>>({});
 
   const ownDaysQuery = trpc.user.getDailyPlaysAvailableDays.useQuery(
@@ -181,20 +181,17 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
 
   const handleDailyDayChange = (day: string) => {
     setSelectedDay(day);
-    setDailyIsLoading(true);
     setDailyImageKey(prev => prev + 1);
     setDailyUrlExtra({});
     writeExportParams("daily", { day });
   };
 
   const handleDailyRefresh = () => {
-    setDailyIsLoading(true);
     setDailyImageKey(prev => prev + 1);
     setDailyUrlExtra({ t: Date.now().toString() });
   };
 
   const handleDailyRefreshFast = () => {
-    setDailyIsLoading(true);
     setDailyImageKey(prev => prev + 1);
     setDailyUrlExtra({ scale: '1', t: Date.now().toString() });
   };
@@ -259,11 +256,11 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
         <ImagePanel
           imageUrl={dailyImageUrl}
           imageKey={dailyImageKey}
-          isLoading={dailyIsLoading}
+          isLoading={loadedDailyUrl !== dailyImageUrl}
           fileName={`${game.id}-daily-${selectedDay}-${snapshot.displayName || 'export'}.png`}
           onRefresh={handleDailyRefresh}
           onRefreshFast={handleDailyRefreshFast}
-          onLoad={() => setDailyIsLoading(false)}
+          onLoad={() => setLoadedDailyUrl(dailyImageUrl)}
         />
       ) : (
         <div className="text-sm text-muted-foreground py-8">

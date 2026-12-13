@@ -905,7 +905,7 @@
       "tryNew": "Try new charts"
     },
     "target": "Target",
-    "peerTypical": "Players near your Rating usually get {score}",
+    "peerTypical": "Peer median {score}",
     "noUnplayed": "No New Charts to Suggest",
     "noUnplayedDescription": "None of the charts you haven't played would raise your Rating right now.",
     "loadError": "Couldn't load recommendations. Please try again later.",

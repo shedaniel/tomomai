@@ -240,7 +240,7 @@ export function SongsCard({ selectedSnapshotData, flags }: { selectedSnapshotDat
       )}
       <AnimatePresence mode="wait">
         <motion.div
-          key={displayMode}
+          key={displayMode === "grid" ? "grid" : "list"}
           initial={{ opacity: 0, x: 10 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -10 }}

@@ -18,7 +18,7 @@ function LoadComparison({ song, userRating }: { song: ComparisonSong; userRating
   }, { staleTime: 5 * 60 * 1000 });
   const entry = data?.percentiles[song.songId];
   if (!entry) {
-    return <p role="status" className="py-6 text-center text-sm text-muted-foreground">{t(isPending ? "common.loading" : "scoreComparison.unavailable")}</p>;
+    return <p role="status" className="py-6 text-center text-sm text-muted-foreground">{t(isPending ? "common.loading" : "dataContent.noDataAvailable")}</p>;
   }
   return <PercentileDistribution data={{ ...entry, userAchievement: song.scoreValue ?? null }} withSeparator={false} />;
 }

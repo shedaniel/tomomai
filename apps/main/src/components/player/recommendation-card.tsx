@@ -75,10 +75,9 @@ function RecommendationRow({ recommendation: rec }: { recommendation: Recommenda
             {!played && rec.stretch && <span className="font-semibold text-amber-800 dark:text-amber-300">{t("recommendations.stretchBadge")}</span>}
             {peerReach != null && <span>{t("recommendations.peerAchieved", { percent: format.number(peerReach, { style: "percent", maximumFractionDigits: 0 }) })}</span>}
             {typicalScore && (
-              <span className="inline-flex items-center gap-1" title={t("recommendations.peerTypical", { score: typicalScore })}>
-                <Users className="size-3" />
-                <span className="sr-only">{t("recommendations.peerTypical", { score: typicalScore })}</span>
-                <span aria-hidden>{typicalScore}</span>
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                <Users aria-hidden className="size-3 shrink-0" />
+                {t("recommendations.peerTypical", { score: typicalScore })}
               </span>
             )}
           </span>

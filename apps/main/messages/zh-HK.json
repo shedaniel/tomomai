@@ -905,7 +905,7 @@
       "tryNew": "嘗試新譜面"
     },
     "target": "目標",
-    "peerTypical": "同程度玩家一般達到 {score}",
+    "peerTypical": "同程度玩家中位數 {score}",
     "noUnplayed": "暫無可推薦的新譜面",
     "noUnplayedDescription": "目前沒有未玩過的譜面可以提升你的 Rating。",
     "loadError": "無法載入推薦，請稍後再試。",

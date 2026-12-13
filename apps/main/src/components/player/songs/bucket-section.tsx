@@ -74,7 +74,7 @@ function CompactSongSection({ title, songs, count, ranked, visibleCount, onLoadM
             <div className={cn("text-center border-b grid items-center font-medium",
               getGameDifficulty(game, song.difficultyCode).classes.cell,
             )}>
-              {formatGameLevel(game, song.levelPrecise, song.difficultyCode)}
+              {formatGameLevel(game, song.levelPrecise, song.difficultyCode, song.level)}
             </div>
             <div className="text-right font-mono py-1 px-2 border-b border-border/70">
               {formatGameScore(game, song.scoreValue)}

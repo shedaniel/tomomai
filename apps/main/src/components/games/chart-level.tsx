@@ -6,6 +6,7 @@ import { formatEstimated, formatGameLevel } from "@/lib/games/presentation";
 
 type CatalogChartLevel = {
   difficulty: string;
+  level: string;
   levelPrecise: number;
   levelPreciseEstimated?: boolean;
 };
@@ -13,5 +14,5 @@ type CatalogChartLevel = {
 export function ChartLevel({ chart }: { chart: CatalogChartLevel }) {
   const game = useGame().id;
   const difficultyCode = codeOf(game, "difficulty", chart.difficulty);
-  return formatEstimated(formatGameLevel(game, chart.levelPrecise, difficultyCode), chart.levelPreciseEstimated);
+  return formatEstimated(formatGameLevel(game, chart.levelPrecise, difficultyCode, chart.level), chart.levelPreciseEstimated);
 }

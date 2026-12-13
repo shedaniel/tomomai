@@ -905,7 +905,7 @@
       "tryNew": "新しい譜面に挑戦"
     },
     "target": "目標",
-    "peerTypical": "同Rating帯のプレイヤーは{score}前後が多いです",
+    "peerTypical": "同レート帯の中央値 {score}",
     "noUnplayed": "おすすめできる未プレイ譜面がありません",
     "noUnplayedDescription": "未プレイの譜面で、今レート値を伸ばせるものはありません。",
     "loadError": "おすすめを読み込めませんでした。しばらくしてから再度お試しください。",
