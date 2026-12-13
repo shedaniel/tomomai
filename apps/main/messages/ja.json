@@ -847,6 +847,11 @@
       "exporting": "エクスポート中..."
     },
     "exportImageCard": {
+      "download": "ダウンロード",
+      "refresh": "再読み込み",
+      "refreshFast": "高速再読み込み",
+      "previewError": "画像を読み込めませんでした。再読み込みしてください。",
+      "downloadError": "画像をダウンロードできませんでした。もう一度お試しください。",
       "profileImage": "プロフィール画像",
       "lastCredit": "直近のクレジット",
       "dailyPlays": "日別プレイ",
@@ -900,7 +905,7 @@
       "tryNew": "新しい譜面に挑戦"
     },
     "target": "目標",
-    "peerTypical": "同Rating帯のプレイヤーは{score}前後が多いです",
+    "peerTypical": "同レート帯の中央値 {score}",
     "noUnplayed": "おすすめできる未プレイ譜面がありません",
     "noUnplayedDescription": "未プレイの譜面で、今レート値を伸ばせるものはありません。",
     "loadError": "おすすめを読み込めませんでした。しばらくしてから再度お試しください。",
@@ -922,6 +927,16 @@
     }
   },
   "recentPlays": {
+    "allPlays": "すべて",
+    "ratingGains": "レート上昇",
+    "today": "今日",
+    "yesterday": "昨日",
+    "playCount": "{count, plural, one {# play} other {# plays}}",
+    "creditCount": "{count, plural, one {# credit} other {# credits}}",
+    "credit": "クレジット",
+    "newCharts": "新規譜面",
+    "oldCharts": "旧譜面",
+    "loadMore": "もっと見る",
     "title": "プレイレコード",
     "noPlays": "プレイレコードがありません",
     "notFetched": "未取得",
