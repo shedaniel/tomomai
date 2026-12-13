@@ -56,10 +56,10 @@ export function formatEstimated(text: string, estimated: boolean | undefined): s
   return estimated ? `≈${text}` : text;
 }
 
-export function formatGameLevel(game: CanonicalGameId, levelPrecise: number, difficultyCode: number): string {
+export function formatGameLevel(game: CanonicalGameId, levelPrecise: number, difficultyCode: number, publishedLevel?: string): string {
   if (!Number.isFinite(levelPrecise)) return missingValue;
   return getGameDifficulty(game, difficultyCode).unknownDecimal
-    ? `${Math.floor(levelPrecise / 10)}.?`
+    ? publishedLevel ?? `${Math.floor(levelPrecise / 10)}.?`
     : (levelPrecise / 10).toFixed(1);
 }
 

@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import {
   motion,
+  useReducedMotion,
   AnimatePresence,
   type HTMLMotionProps,
   type Transition,
@@ -57,13 +58,14 @@ function TabsHighlight({
   ...props
 }: TabsHighlightProps) {
   const { value } = useTabs();
+  const reduced = useReducedMotion();
 
   return (
     <Highlight
       data-slot="tabs-highlight"
       controlledItems
       value={value}
-      transition={transition}
+      transition={reduced ? { duration: 0 } : transition}
       click={false}
       {...props}
     />
@@ -96,20 +98,21 @@ type TabsContentProps = React.ComponentProps<typeof TabsPrimitive.Content> &
 function TabsContent({
   value,
   forceMount,
-  transition = { duration: 0.5, ease: 'easeInOut' },
+  transition = { duration: 0.18, ease: 'easeOut' },
   ...props
 }: TabsContentProps) {
+  const reduced = useReducedMotion();
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence initial={false} mode="wait">
       <TabsPrimitive.Content asChild forceMount={forceMount} value={value}>
         <motion.div
           data-slot="tabs-content"
           layout
           layoutDependency={value}
-          initial={{ opacity: 0, filter: 'blur(4px)' }}
-          animate={{ opacity: 1, filter: 'blur(0px)' }}
-          exit={{ opacity: 0, filter: 'blur(4px)' }}
-          transition={transition}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={reduced ? { duration: 0 } : transition}
           {...props}
         />
       </TabsPrimitive.Content>

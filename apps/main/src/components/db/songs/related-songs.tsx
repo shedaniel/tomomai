@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { Sparkles } from "lucide-react";
+import { Images } from "lucide-react";
 import { useGame } from "@/components/providers/game-provider";
 import { CoverImage } from "@/components/cover-image";
 import { Link } from "@/i18n/navigation";
@@ -73,24 +73,24 @@ export function RelatedSongs({ songName, artist, type, charts, inPlace }: {
   if (rows.length === 0) return null;
   return (
     <section className="space-y-4">
-      <h2 className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4" />{t("title")}</h2>
+      <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight"><Images className="size-4 text-primary" />{t("title")}</h2>
       {rows.map(row => (
         <div key={row.key} className="space-y-2">
-          <h3 className="truncate text-xs font-medium text-muted-foreground">{row.title}</h3>
-          <ul className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+          <h3 className="text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">{row.title}</h3>
+          <ul className="-mx-1 flex gap-3 overflow-x-auto px-1 pt-1 pb-2">
             {row.songs.map(({ song, note, noteClass }) => {
               const body = (
                 <>
                   <div className="relative">
-                    <CoverImage coverUrl={song.cover} alt="" width={80} height={80} loading="lazy" className="size-20 rounded-md object-cover" />
+                    <CoverImage coverUrl={song.cover} alt="" width={104} height={104} loading="lazy" className="size-26 rounded-[12%] object-cover shadow-sm" />
                     {note && <span className={cn("absolute right-1 bottom-1 rounded px-1 text-[10px] font-semibold tabular-nums", noteClass)}>{note}</span>}
                   </div>
-                  <span className="mt-1 block truncate text-xs font-medium">{song.songName}</span>
+                  <span className="mt-2 block truncate text-xs font-semibold">{song.songName}</span>
                   <span className="block truncate text-[11px] text-muted-foreground">{song.artist}</span>
                 </>
               );
               return (
-                <li key={song.slug} className="w-20 shrink-0">
+                <li key={song.slug} className="w-26 shrink-0 hover:text-primary">
                   {inPlace ? (
                     <button type="button" className="w-full text-left" onClick={() => openSongDetail({ publicId: song.parentIds[0] })}>{body}</button>
                   ) : (

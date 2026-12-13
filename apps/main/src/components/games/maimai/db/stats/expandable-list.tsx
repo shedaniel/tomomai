@@ -3,7 +3,7 @@
 import { ReactNode, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
-import { AutoHeight } from "@/components/animate-ui/primitives/effects/auto-height";
+import { Expand } from "@/components/animate-ui/primitives/effects/expand";
 import { cn } from "@/lib/utils";
 
 interface ExpandableListProps<T> {
@@ -13,10 +13,6 @@ interface ExpandableListProps<T> {
   emptyState?: ReactNode;
 }
 
-/**
- * Renders the first `collapsedCount` items, with an animated expand toggle
- * to reveal the rest. Height changes are animated via <AutoHeight>.
- */
 export function ExpandableList<T>({
   items,
   collapsedCount,
@@ -26,22 +22,25 @@ export function ExpandableList<T>({
   const t = useTranslations("db.stats");
   const [expanded, setExpanded] = useState(false);
   const canExpand = items.length > collapsedCount;
-  const shown = expanded || !canExpand ? items : items.slice(0, collapsedCount);
 
   if (items.length === 0) return <>{emptyState}</>;
 
   return (
     <>
-      <AutoHeight deps={[expanded, items.length]}>
-        <div className="divide-y divide-border divide-dashed">
-          {shown.map((item, index) => renderItem(item, index))}
+      <div className="divide-y divide-border/70">
+        {items.slice(0, collapsedCount).map(renderItem)}
+      </div>
+      <Expand open={canExpand && expanded}>
+        <div className="divide-y divide-border/70 border-t border-border/70">
+          {items.slice(collapsedCount).map((item, i) => renderItem(item, collapsedCount + i))}
         </div>
-      </AutoHeight>
+      </Expand>
       {canExpand && (
         <button
           type="button"
+          aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="flex items-center justify-center gap-1.5 w-full p-2.5 text-xs font-medium text-muted-foreground border-t border-border hover:bg-muted/40 transition-colors"
+          className="flex items-center justify-center gap-1.5 mt-2 w-full rounded-full p-2.5 text-sm font-semibold text-primary hover:bg-primary/10"
         >
           <span>
             {expanded
@@ -50,7 +49,7 @@ export function ExpandableList<T>({
           </span>
           <ChevronDown
             className={cn(
-              "h-3.5 w-3.5 transition-transform duration-200",
+              "h-3.5 w-3.5 motion-safe:transition-transform motion-safe:duration-200",
               expanded && "rotate-180"
             )}
           />

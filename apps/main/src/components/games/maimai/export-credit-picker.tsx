@@ -42,7 +42,7 @@ function CreditCovers({ credit }: { credit: CreditSummary }) {
           height={32}
           loading="lazy"
           className={cn(
-            "h-8 w-8 shrink-0 rounded ring-2 ring-offset-2 ring-offset-background",
+            "size-8 shrink-0 rounded-[20%] ring-2 ring-offset-2 ring-offset-background",
             getGameDifficulty("maimai", track.difficultyCode).classes.ring,
           )}
         />
@@ -115,11 +115,11 @@ function CreditList({ credits, selectedAt, isLoading, hasMore, isFetchingMore, o
                 onClick={() => onSelect(credit)}
                 aria-current={credit.at === selectedAt || undefined}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors",
-                  credit.at === selectedAt ? "bg-accent text-accent-foreground" : "hover:bg-muted/60",
+                  "flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left",
+                  credit.at === selectedAt ? "bg-primary/10 text-primary" : "hover:bg-muted/60",
                 )}
               >
-                <span className="w-11 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{date.time(credit.at)}</span>
+                <span className="w-11 shrink-0 text-sm font-semibold tabular-nums">{date.time(credit.at)}</span>
                 <CreditCovers credit={credit} />
               </button>
             ))}
@@ -139,8 +139,8 @@ function CreditList({ credits, selectedAt, isLoading, hasMore, isFetchingMore, o
 export function CreditSidebar(props: CreditPickerProps) {
   const t = useTranslations("dataContent.exportImageCard");
   return (
-    <div className="flex max-h-[min(80vh,44rem)] flex-col rounded-xl border">
-      <div className="border-b px-3 py-2.5 text-sm font-medium">{t("chooseCredit")}</div>
+    <div className="flex max-h-[min(80vh,44rem)] flex-col overflow-hidden rounded-xl border">
+      <div className="border-b px-4 py-3 text-sm font-semibold">{t("chooseCredit")}</div>
       <CreditList {...props} className="min-h-0 flex-1 pb-1" />
     </div>
   );
@@ -159,7 +159,7 @@ export function CreditDrawerPicker(props: CreditPickerProps) {
         <button
           type="button"
           disabled={props.isLoading || !selected}
-          className="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors hover:bg-muted/60 disabled:opacity-60"
+          className="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left hover:bg-muted/60 disabled:opacity-60"
         >
           {selected ? (
             <>

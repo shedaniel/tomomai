@@ -29,46 +29,23 @@ export type SettingsFieldProps = StackedProps | InlineProps;
 
 export function SettingsField(props: SettingsFieldProps) {
   const { icon: Icon, label, description, htmlFor, action, children, className, labelClassName } = props;
-  const layout = props.layout ?? "stacked";
 
   const labelEl = (
-    <Label htmlFor={htmlFor} className={cn("flex items-center gap-2", labelClassName)}>
-      {Icon && <Icon className="h-4 w-4" />}
+    <Label htmlFor={htmlFor} className={cn("flex items-center gap-2 font-semibold leading-snug", labelClassName)}>
+      {Icon && <Icon className="size-4 shrink-0 text-primary" />}
       {label}
     </Label>
   );
 
-  if (layout === "inline") {
-    return (
-      <div className={cn("grid gap-2", className)}>
-        <div className="flex items-start justify-between gap-4">
-          <div className="grid gap-1">
-            {labelEl}
-            {description && <p className="text-xs text-muted-foreground">{description}</p>}
-          </div>
-          {action && <div className="shrink-0">{action}</div>}
-        </div>
-        {children}
-      </div>
-    );
-  }
-
   return (
-    <div className={cn("grid gap-2", className)}>
-      {action ? (
-        <div className="flex items-start justify-between gap-4">
-          <div className="grid gap-1">
-            {labelEl}
-            {description && <p className="text-xs text-muted-foreground">{description}</p>}
-          </div>
-          <div className="shrink-0">{action}</div>
-        </div>
-      ) : (
-        <>
+    <div className={cn("grid min-w-0 gap-2.5", className)}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="grid min-w-0 flex-1 basis-40 gap-1">
           {labelEl}
-          {description && <p className="text-xs text-muted-foreground">{description}</p>}
-        </>
-      )}
+          {description && <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>}
+        </div>
+        {action && <div className="max-w-full shrink-0">{action}</div>}
+      </div>
       {children}
     </div>
   );

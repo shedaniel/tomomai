@@ -111,7 +111,7 @@ export type ScoreStatusKind = (typeof SCORE_STATUS_KINDS)[number];
 export type DifficultyPresentation = {
   label: string;
   shortLabel: string;
-  /** Levels publish no decimal, so they read as "14.?". */
+  /** Prefer the published level (e.g. "14+") when no decimal is known. */
   unknownDecimal?: true;
   hex: string;
   cssVar: string;

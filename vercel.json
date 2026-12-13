@@ -1,6 +1,6 @@
 {
   "buildCommand": "pnpm --filter @tomomai/site build",
-  "installCommand": "pnpm install --filter @tomomai/site...",
+  "installCommand": "pnpm install --filter @tomomai/site... && ln -sfn ../apps/main/node_modules/next node_modules/next",
   "outputDirectory": "apps/main/.next",
   "framework": "nextjs",
   "crons": [

@@ -675,6 +675,11 @@
       "exporting": "Exporting..."
     },
     "exportImageCard": {
+      "download": "다운로드",
+      "refresh": "새로고침",
+      "refreshFast": "빠른 새로고침",
+      "previewError": "이미지를 불러오지 못했습니다. 새로고침해 주세요.",
+      "downloadError": "이미지를 다운로드하지 못했습니다. 다시 시도해 주세요.",
       "profileImage": "프로필 이미지",
       "lastCredit": "크레딧",
       "dailyPlays": "일별 플레이",
@@ -728,7 +733,7 @@
       "tryNew": "새 보면 도전"
     },
     "target": "목표",
-    "peerTypical": "비슷한 실력의 플레이어는 보통 {score}",
+    "peerTypical": "비슷한 레이팅의 중앙값 {score}",
     "noUnplayed": "추천할 새 보면 없음",
     "noUnplayedDescription": "아직 플레이하지 않은 보면 중 지금 레이팅을 올릴 수 있는 곡이 없습니다.",
     "loadError": "추천을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
@@ -750,6 +755,16 @@
     }
   },
   "recentPlays": {
+    "allPlays": "전체",
+    "ratingGains": "레이팅 상승",
+    "today": "오늘",
+    "yesterday": "어제",
+    "playCount": "{count}곡",
+    "creditCount": "{count}크레딧",
+    "credit": "크레딧",
+    "newCharts": "신곡",
+    "oldCharts": "구곡",
+    "loadMore": "더 보기",
     "title": "최근 기록",
     "noPlays": "최근 플레이 기록이 없습니다",
     "notFetched": "Not fetched",

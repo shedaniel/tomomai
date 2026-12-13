@@ -41,11 +41,11 @@ export function SettingsSidebar({ flags }: { flags: Flags }) {
           </Link>
         </Button>
         <Select value={current?.href ?? ""} onValueChange={go}>
-          <SelectTrigger className="flex-1 bg-background" aria-label={t("common.settings")}>
+          <SelectTrigger className="min-w-0 flex-1 bg-muted font-semibold" aria-label={t("common.settings")}>
             <SelectValue>
               {current && (
                 <span className="flex items-center gap-2">
-                  <current.icon className="h-4 w-4 text-muted-foreground" />
+                  <current.icon className="size-4 text-primary" />
                   {t(`settings.pages.${current.key}.title`)}
                 </span>
               )}
@@ -55,7 +55,7 @@ export function SettingsSidebar({ flags }: { flags: Flags }) {
             {navItems.map(({ key, href, icon: Icon }) => (
               <SelectItem key={href} value={href}>
                 <span className="flex items-center gap-2">
-                  <Icon className="h-4 w-4 text-muted-foreground" />
+                  <Icon className="size-4 text-primary" />
                   {t(`settings.pages.${key}.title`)}
                 </span>
               </SelectItem>
@@ -65,10 +65,10 @@ export function SettingsSidebar({ flags }: { flags: Flags }) {
       </div>
 
       <div className="max-sm:hidden">
-        <Sidebar value={pathname} onValueChange={go}>
+        <Sidebar aria-label={t("common.settings")} value={pathname} onValueChange={go}>
           <Link
             href="/"
-            className="flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors text-muted-foreground hover:text-foreground hover:bg-muted/50 sm:mb-2 whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 px-3 py-2 rounded-full text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 sm:mb-2 whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>{t("common.back")}</span>

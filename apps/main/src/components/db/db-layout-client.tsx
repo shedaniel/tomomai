@@ -1,8 +1,6 @@
 "use client";
 
 import { Header } from "@/components/header";
-import { Button } from "@tomomai/ui";
-import { Separator } from "@tomomai/ui";
 import type { CatalogSectionId } from "@/lib/games/types";
 import { User } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -10,7 +8,7 @@ import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useSelectedLayoutSegments } from "next/navigation";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 function TypeSelector({
   currentType,
@@ -22,30 +20,23 @@ function TypeSelector({
   const t = useTranslations();
 
   return (
-    <div className="flex items-center space-x-2 -mt-4 overflow-x-auto scrollbar-none scroll-fade-x">
-      {types.map((type) => {
-        const href = `/db/${type}`;
-        const isActive = currentType === type;
-
-        return (
-          <Fragment key={type}>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={cn(
-                "hover:bg-primary! hover:text-primary-foreground!",
-                isActive ? "bg-muted border" : "",
-              )}
-              asChild
-            >
-              <Link href={href} scroll={false} prefetch={isActive ? false : undefined}>
-                {t(`db.types.${type}`)}
-              </Link>
-            </Button>
-          </Fragment>
-        );
-      })}
-    </div>
+    <nav aria-label={t("header.tabs.db")} className="mb-5 flex gap-5 overflow-x-auto border-b scrollbar-none sm:gap-7">
+      {types.map(type => (
+        <Link
+          key={type}
+          href={`/db/${type}`}
+          scroll={false}
+          prefetch={currentType === type ? false : undefined}
+          aria-current={currentType === type ? "page" : undefined}
+          className={cn(
+            "shrink-0 border-b-2 py-3 text-sm font-semibold hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+            currentType === type ? "border-primary text-primary" : "border-transparent text-muted-foreground"
+          )}
+        >
+          {t(`db.types.${type}`)}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -53,12 +44,9 @@ function BetaBanner() {
   const t = useTranslations("db.beta");
 
   return (
-    <div className="bg-muted/50 text-muted-foreground border border-foreground dark:border-border px-4 py-3 rounded-lg mb-8 flex items-start gap-3" data-nosnippet>
-      <Info className="w-5 h-5 shrink-0 mt-0.5" />
-      <div>
-        <span className="font-semibold text-sm block">{t("title")}</span>
-        <p className="text-sm opacity-90">{t("description")}</p>
-      </div>
+    <div className="-mt-2 mb-2 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground" data-nosnippet>
+      <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <p><strong className="mr-2 font-semibold text-foreground">{t("title")}</strong>{t("description")}</p>
     </div>
   );
 }
@@ -89,8 +77,6 @@ export function DbLayoutClient({
       <BetaBanner />
 
       <TypeSelector currentType={currentType} types={types} />
-
-      <Separator className="my-4" />
 
       <div className="min-h-[50vh]">{children}</div>
     </div>

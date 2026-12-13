@@ -778,7 +778,6 @@ function TomomaiAIDialog({ snapshotData, region }: Omit<TomomaiAIProps, "aprilFo
       <motion.button
         onClick={() => handleOpenChange(true)}
         className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-primary-foreground shadow-lg"
-        whileHover={{ scale: 1.05, y: -2 }}
         whileTap={{ scale: 0.95 }}
         transition={getTransition({ type: "spring", stiffness: 400, damping: 20 })}
         initial={{ opacity: 0, y: 20 }}
@@ -861,7 +860,7 @@ function TomomaiAIDialog({ snapshotData, region }: Omit<TomomaiAIProps, "aprilFo
               animate={{ opacity: 1 }}
               transition={{ delay: 0.5 }}
               onClick={() => startRoast(true)}
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors self-center"
+              className="text-sm text-muted-foreground hover:text-foreground self-center"
             >
               roast me again
             </motion.button>

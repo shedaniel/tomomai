@@ -12,7 +12,7 @@ import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 interface SongDetailDrawerProps {
   /** The @detail parallel-route slot content (server-rendered SongDetailContent for /db/songs/[slug], else null). */
@@ -74,6 +74,8 @@ export function SongDetailDrawer({ children }: SongDetailDrawerProps) {
     [handleClose]
   );
 
+  // Vaul measures zero viewport height during SSR. Use the same viewport-relative offset on both renders.
+  const snapStyle = typeof snap === "number" ? { "--snap-point-height": `${(1 - snap) * 100}dvh` } as CSSProperties : undefined;
   const displayed = isOpen ? children : lastChildren;
   const closeHref = type ? `/db/${type}` : "/db";
 
@@ -91,7 +93,8 @@ export function SongDetailDrawer({ children }: SongDetailDrawerProps) {
     >
       <DrawerContent
         inline
-        className="bg-background mx-auto w-[calc(min(100dvw-1rem,42rem))] max-h-[90dvh] h-dvh shadow-2xl"
+        style={snapStyle}
+        className="bg-background mx-auto w-[calc(min(100dvw,44rem))] max-h-[90dvh] h-dvh shadow-2xl data-[vaul-drawer-direction=bottom]:rounded-t-3xl overflow-clip"
       >
         <VisuallyHidden>
           <DrawerTitle>{t("db.songs.detail.title")}</DrawerTitle>
@@ -99,10 +102,13 @@ export function SongDetailDrawer({ children }: SongDetailDrawerProps) {
         </VisuallyHidden>
         <div
           className={cn(
-            "relative px-6",
+            "relative px-4 sm:px-6",
             snap === 1 ? "overflow-y-auto" : "overflow-hidden"
           )}
           style={{ scrollbarGutter: "stable" }}
+          onKeyDown={(e) => {
+            if (e.key === "Tab" && snap !== 1) setSnap(1);
+          }}
           onWheel={(e) => {
             if (snap !== 1 && e.deltaY > 0) {
               setSnap(1);
@@ -110,7 +116,7 @@ export function SongDetailDrawer({ children }: SongDetailDrawerProps) {
             }
           }}
         >
-          <div className="absolute top-2 right-3 z-20">
+          <div className="absolute top-3 right-7 z-20 sm:right-9">
             <Link
               href={closeHref}
               aria-label={t("common.close")}
@@ -125,11 +131,11 @@ export function SongDetailDrawer({ children }: SongDetailDrawerProps) {
               <Button
                 variant="secondary"
                 size="icon"
-                className="h-8 w-8 rounded-full"
+                className="size-8 rounded-full bg-background text-foreground shadow-sm"
                 asChild
               >
                 <span>
-                  <X className="h-4 w-4 text-neutral-400 stroke-3" />
+                  <X className="h-4 w-4 stroke-3" />
                 </span>
               </Button>
             </Link>

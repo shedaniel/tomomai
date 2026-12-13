@@ -5,7 +5,7 @@ import { supportsGameFeature } from "@/lib/games/frontend";
 import type { Region } from "@/lib/games/ids";
 import type { GameSnapshot } from "@/lib/games/player-view";
 import { Download } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Tabs, TabsList, TabsContents, TabsTrigger, TabsContent } from "@/components/animate-ui/components/radix/tabs";
@@ -117,9 +117,9 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
   const [selectedCreditAt, setSelectedCreditAt] = useState<number | null>(initialParams.credit);
 
   // Daily plays state
-  const [selectedDay, setSelectedDay] = useState<string | undefined>(initialParams.day);
+  const [chosenDay, setChosenDay] = useState<string | undefined>(initialParams.day);
   const [dailyImageKey, setDailyImageKey] = useState(0);
-  const [dailyIsLoading, setDailyIsLoading] = useState(true);
+  const [loadedDailyUrl, setLoadedDailyUrl] = useState<string | null>(null);
   const [dailyUrlExtra, setDailyUrlExtra] = useState<Record<string, string>>({});
 
   const ownDaysQuery = trpc.user.getDailyPlaysAvailableDays.useQuery(
@@ -131,6 +131,7 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
     { enabled: showDaily && isPublic },
   );
   const availableDays = (isPublic ? publicDaysQuery.data : ownDaysQuery.data) ?? [];
+  const selectedDay = chosenDay ?? availableDays[0]?.day;
   const daysLoading = (isPublic ? publicDaysQuery.isFetching : ownDaysQuery.isFetching) && availableDays.length === 0;
 
   // Skips the first run so a day or credit from the URL survives mount
@@ -139,16 +140,10 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
   useEffect(() => {
     if (lastScopeKey.current === scopeKey) return;
     lastScopeKey.current = scopeKey;
-    setSelectedDay(undefined);
+    setChosenDay(undefined);
     setSelectedCreditAt(null);
     if (exportKind !== "profile") writeExportParams(exportKind);
   }, [scopeKey, exportKind]);
-
-  useEffect(() => {
-    if (!selectedDay && availableDays.length > 0) {
-      setSelectedDay(availableDays[0].day);
-    }
-  }, [availableDays, selectedDay]);
 
   const dailyImageUrl = useMemo(
     () => buildDailyPlaysUrl(playsOwner, selectedDay, dailyUrlExtra),
@@ -158,6 +153,7 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
   const handleExportKindChange = (value: string) => {
     const kind = value as ExportKind;
     setExportKind(kind);
+    if (kind === "daily") setChosenDay(selectedDay);
     writeExportParams(kind, { credit: selectedCreditAt, day: selectedDay });
   };
 
@@ -185,21 +181,18 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
   };
 
   const handleDailyDayChange = (day: string) => {
-    setSelectedDay(day);
-    setDailyIsLoading(true);
+    setChosenDay(day);
     setDailyImageKey(prev => prev + 1);
     setDailyUrlExtra({});
     writeExportParams("daily", { day });
   };
 
   const handleDailyRefresh = () => {
-    setDailyIsLoading(true);
     setDailyImageKey(prev => prev + 1);
     setDailyUrlExtra({ t: Date.now().toString() });
   };
 
   const handleDailyRefreshFast = () => {
-    setDailyIsLoading(true);
     setDailyImageKey(prev => prev + 1);
     setDailyUrlExtra({ scale: '1', t: Date.now().toString() });
   };
@@ -217,7 +210,7 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
     />
   );
 
-  const locale = typeof window !== 'undefined' ? navigator.language : 'en-US';
+  const locale = useLocale();
 
   const creditPanel = (
     <CreditExportPanel
@@ -233,8 +226,8 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
 
   const dailyPanel = (
     <div className="flex flex-col items-center space-y-4">
-      <div className="flex items-center gap-2">
-        <span className="text-sm text-muted-foreground">
+      <div className="flex w-full flex-wrap items-center justify-center gap-2">
+        <span className="text-sm font-medium text-muted-foreground">
           {t('dataContent.exportImageCard.dayLabel')}
         </span>
         <Select
@@ -242,7 +235,7 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
           onValueChange={handleDailyDayChange}
           disabled={daysLoading || availableDays.length === 0}
         >
-          <SelectTrigger variant="secondary" size="sm" className="min-w-[14rem]">
+          <SelectTrigger variant="secondary" size="sm" className="max-w-full" aria-label={t("dataContent.exportImageCard.dayLabel")}>
             <SelectValue placeholder={
               daysLoading
                 ? t('dataContent.exportImageCard.dayLoading')
@@ -264,11 +257,11 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
         <ImagePanel
           imageUrl={dailyImageUrl}
           imageKey={dailyImageKey}
-          isLoading={dailyIsLoading}
+          isLoading={loadedDailyUrl !== dailyImageUrl}
           fileName={`${game.id}-daily-${selectedDay}-${snapshot.displayName || 'export'}.png`}
           onRefresh={handleDailyRefresh}
           onRefreshFast={handleDailyRefreshFast}
-          onLoad={() => setDailyIsLoading(false)}
+          onLoad={() => setLoadedDailyUrl(dailyImageUrl)}
         />
       ) : (
         <div className="text-sm text-muted-foreground py-8">
@@ -289,16 +282,16 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
 
   return (
     <div className="w-full mx-auto space-y-6">
-      <h2 className="text-lg font-semibold flex items-center gap-2">
-        <Download className="h-5 w-5" />
+      <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight">
+        <Download className="size-5 text-primary" />
         {t('dataContent.tabs.exportImage')}
       </h2>
 
       {tabs.length > 1 ? (
         <Tabs value={activeKind} onValueChange={handleExportKindChange} className="w-full">
-          <TabsList className={`grid w-full ${TAB_COLUMNS[tabs.length as keyof typeof TAB_COLUMNS]}`}>
+          <TabsList className={`grid h-auto min-h-10 w-full sm:mx-auto sm:max-w-xl ${TAB_COLUMNS[tabs.length as keyof typeof TAB_COLUMNS]}`}>
             {tabs.map(tab => (
-              <TabsTrigger key={tab.value} value={tab.value}>
+              <TabsTrigger key={tab.value} value={tab.value} className="whitespace-normal px-1.5 text-xs leading-snug sm:text-sm">
                 {tab.label}
               </TabsTrigger>
             ))}

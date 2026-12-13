@@ -31,8 +31,7 @@ function MinigameCard({ href, title, tagline, icon, glyph, accent }: MinigameCar
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`group relative overflow-hidden rounded-lg border ${accent.border} ${accent.surface} px-3 py-2.5 transition-colors`}
-      whileHover={{ y: -1, scale: 1.01 }}
+      className={`group relative overflow-hidden rounded-lg border ${accent.border} ${accent.surface} px-3 py-2.5`}
       whileTap={{ scale: 0.995 }}
       transition={getTransition({ duration: 0.18 })}
     >
@@ -49,7 +48,7 @@ function MinigameCard({ href, title, tagline, icon, glyph, accent }: MinigameCar
           {icon}
         </div>
         <p className={`text-sm font-semibold leading-tight ${accent.title}`}>{title}</p>
-        <ArrowUpRight className={`ml-auto h-3.5 w-3.5 ${accent.arrow} group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform`} />
+        <ArrowUpRight className={`ml-auto h-3.5 w-3.5 ${accent.arrow}`} />
       </div>
       <p className={`relative mt-1 text-[11px] leading-snug text-balance ${accent.subtitle}`}>{tagline}</p>
     </motion.a>

@@ -16,7 +16,7 @@ export function SearchButton() {
       <Button
         variant="outline"
         onClick={() => setOpen(true)}
-        className="h-8 w-52 justify-start gap-2 rounded-full bg-background/60 px-3 text-sm font-normal text-muted-foreground shadow-none hover:text-foreground max-lg:w-40 max-md:hidden"
+        className="h-8 w-52 justify-start gap-2 rounded-full bg-background/60 px-3 text-sm font-normal text-muted-foreground shadow-none hover:text-foreground max-lg:hidden"
       >
         <Search className="size-4" />
         <span className="flex-1 text-left">{t("button")}</span>
@@ -27,7 +27,7 @@ export function SearchButton() {
         size="icon"
         onClick={() => setOpen(true)}
         aria-label={t("button")}
-        className="size-10 rounded-full bg-background md:hidden"
+        className="size-10 rounded-full bg-background md:size-8 lg:hidden"
       >
         <Search className="size-4" />
       </Button>

@@ -4,8 +4,7 @@ import { RegionSwitcherClient } from "@/components/region-switcher";
 import { Badge } from "@tomomai/ui";
 import { getVersion } from "@/lib/games/versions";
 import type { Region } from "@/lib/games/ids";
-import { User } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 
 interface PublicDataBannerProps {
   region: Region;
@@ -26,46 +25,35 @@ export function PublicDataBanner({
   const t = useTranslations();
   const game = getCurrentGame().id;
 
-  const formatDate = (date: Date) => {
-    return new Intl.DateTimeFormat("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(date);
-  };
+  const format = useFormatter();
 
   return (
-    <div className="border-b pb-6">
-      <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-        {/* Left side - Latest snapshot info */}
-        <div className="flex items-center space-x-4">
-          {snapshotData ? (
-            <div className="flex flex-col items-start gap-1.5">
-              <div className="flex items-center gap-2">
-                <h1 className="m-0 text-base font-medium">{snapshotData.displayName}</h1>
-                <Badge variant="tonal" className="font-medium bg-primary-container/50">{formatGameRating(game, snapshotData.rating)} rating</Badge>
-                <Badge variant="secondary" className="font-normal bg-secondary/50">{getVersion(game, snapshotData.gameVersion)?.shortName || "Unknown"}</Badge>
-              </div>
-              <span className="text-xs text-muted-foreground">{t('dataBanner.dataSnapshot')} {snapshotData ? formatDate(snapshotData.fetchedAt) : ''}</span>
-            </div>
-          ) : (
-            <Badge variant="secondary">{t('dataBanner.noDataAvailable')}</Badge>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="max-w-full break-words text-lg font-bold tracking-tight">{snapshotData?.displayName ?? profileUsername}</h1>
+          {snapshotData && (
+            <>
+              <span className="font-semibold text-primary tabular-nums">
+                {formatGameRating(game, snapshotData.rating)} {t("common.rating")}
+              </span>
+              <Badge variant="secondary" className="rounded-full font-medium">
+                {getVersion(game, snapshotData.gameVersion)?.shortName ?? snapshotData.gameVersion}
+              </Badge>
+            </>
           )}
         </div>
-
-        {/* Right side - Profile info */}
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-            <User className="h-4 w-4" />
-            <span>{profileUsername}</span>
-          </div>
-          <RegionSwitcherClient
-            value={region}
-            username={profileUsername}
-          />
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="break-all">@{profileUsername}</span>
+          {snapshotData ? (
+            <time dateTime={snapshotData.fetchedAt.toISOString()}>
+              {t("dataBanner.dataSnapshot")} {format.dateTime(snapshotData.fetchedAt, { dateStyle: "medium", timeStyle: "short" })}
+            </time>
+          ) : <span>{t("dataBanner.noDataAvailable")}</span>}
         </div>
+      </div>
+      <div className="shrink-0">
+        <RegionSwitcherClient value={region} username={profileUsername} />
       </div>
     </div>
   );

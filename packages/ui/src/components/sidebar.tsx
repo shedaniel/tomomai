@@ -51,14 +51,38 @@ const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>(
       ctx.value === value ||
       (matchPrefix && !!ctx.value?.startsWith(value + "/"))
 
+    const itemRef = React.useRef<HTMLButtonElement>(null)
+    React.useImperativeHandle(ref, () => itemRef.current!, [])
+
+    React.useEffect(() => {
+      const item = itemRef.current
+      const nav = item?.parentElement
+      if (!isActive || !item || !nav) return
+
+      const revealTab = () => {
+        if (nav.scrollWidth <= nav.clientWidth) return
+        const tab = item.getBoundingClientRect()
+        const viewport = nav.getBoundingClientRect()
+        if (tab.left < viewport.left || tab.right > viewport.right) {
+          nav.scrollLeft += tab.left - viewport.left - (viewport.width - tab.width) / 2
+        }
+      }
+      revealTab()
+      const observer = new ResizeObserver(revealTab)
+      observer.observe(nav)
+      observer.observe(item)
+      return () => observer.disconnect()
+    }, [isActive])
+
     return (
       <button
-        ref={ref}
+        ref={itemRef}
+        aria-current={isActive ? "page" : undefined}
         data-state={isActive ? "active" : "inactive"}
         className={cn(
-          "flex items-center justify-start rounded-md text-sm transition-all whitespace-nowrap shrink-0 md:shrink md:whitespace-normal px-3 py-2 text-muted-foreground",
+          "flex items-center justify-start text-left text-sm whitespace-nowrap shrink-0 md:shrink md:whitespace-normal text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ps-1.5 pe-3 py-1.5 md:my-0.5 rounded-full",
           isActive
-            ? "bg-muted text-foreground font-medium border border-border shadow-none md:px-3.5 md:my-1 md:text-[15px] max-md:px-4"
+            ? "bg-primary/10 text-foreground font-semibold"
             : "hover:text-foreground hover:bg-muted/50",
           className
         )}
@@ -70,7 +94,9 @@ const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>(
         {...props}
       >
         {Icon && (
-          <Icon className="size-4 me-2 transition-all" />
+          <span className={cn("grid size-7 shrink-0 place-items-center rounded-full me-2", isActive ? "bg-primary text-primary-foreground" : "bg-card")}>
+            <Icon className="size-4" />
+          </span>
         )}
         {text ?? children}
       </button>
