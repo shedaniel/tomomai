@@ -90,6 +90,8 @@ export type PersistedSnapshotContext = {
   snapshotId: number;
   gameVersion: number;
   chartResolution: ChartResolutionMap;
+  /** Version-independent chart IDs by recentKey, for matching plays even when an older song row won a conflict. */
+  recentParentIds: ReadonlyMap<string, bigint>;
 };
 
 /** Work that completes a saved snapshot, such as per-play details. It runs after the session completes, so its failure never fails the fetch. */

@@ -29,18 +29,19 @@ const site: GameSiteClient = {
 
 // The same player has a CHUNITHM play in the same minute, which must not receive the maimai detail.
 const storedPlays = [
-  { id: "11", userId: "player", game: "maimai", playedAt: PLAYED_AT },
-  { id: "12", userId: "player", game: "chunithm", playedAt: PLAYED_AT },
+  { id: "11", userId: "player", game: "maimai", region: "jp", playedAt: PLAYED_AT },
+  { id: "12", userId: "player", game: "chunithm", region: "jp", playedAt: PLAYED_AT },
+  { id: "13", userId: "player", game: "maimai", region: "intl", playedAt: PLAYED_AT },
 ];
 
 beforeEach(() => {
   proxy.reset();
   proxy.answer(({ table, params }) => table === "user_recent_songs"
-    ? storedPlays.filter(row => params.includes(row.game) && params.includes(row.userId))
+    ? storedPlays.filter(row => params.includes(row.game) && params.includes(row.userId) && params.includes(row.region))
     : []);
 });
 
-it("saves a play's detail against the player's maimai play only", async () => {
+it("saves a play's detail only for the matching game and region", async () => {
   await fetchAndInsertRecentSongsData("player", "jp", site, [play]);
 
   expect(proxy.inserted("user_recent_songs_detailed")).toEqual([
@@ -49,7 +50,7 @@ it("saves a play's detail against the player's maimai play only", async () => {
 });
 
 it("fetches nothing for a play whose detail is already saved", async () => {
-  proxy.answer(({ table }) => table === "user_recent_songs_detailed" ? [{ playedAt: PLAYED_AT }] : []);
+  proxy.answer(({ table, params }) => table === "user_recent_songs_detailed" && params.includes("jp") ? [{ playedAt: PLAYED_AT }] : []);
 
   await fetchAndInsertRecentSongsData("player", "jp", site, [play]);
 

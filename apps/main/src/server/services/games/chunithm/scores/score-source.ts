@@ -6,7 +6,7 @@ import { userRecentSongs } from "@/lib/db/schema-pg";
 import { FETCH_STATES, songDataState } from "@/lib/fetch-states";
 import type { FetchRun } from "@/server/services/games/fetch-run";
 import { mirrorPlayerIcon } from "@/server/services/games/icons";
-import { chartKey } from "@/server/services/games/score-storage";
+import { recentKey } from "@/server/services/games/score-storage";
 import { openGameSite, releaseGameSiteSession, type GameSiteClient } from "@/server/services/games/sega/http";
 import type { Enrichment, NormalizedScore, ScoreFetchContext, ScoreFetchOutcome } from "@/server/services/games/types";
 import { signInChunithm } from "../login";
@@ -57,23 +57,24 @@ export async function fetchChunithmScores(ctx: ScoreFetchContext, run: FetchRun)
 function recentDetails(site: GameSiteClient, plays: readonly ChunithmRecentRow[]): Enrichment {
   return async persisted => {
     const detailed = await db
-      .select({ songId: userRecentSongs.songId, playedAt: userRecentSongs.playedAt })
+      .select({ parentId: userRecentSongs.parentId, playedAt: userRecentSongs.playedAt })
       .from(userRecentSongs)
       .where(and(
         eq(userRecentSongs.userId, persisted.userId),
         eq(userRecentSongs.game, "chunithm"),
+        eq(userRecentSongs.region, persisted.region),
         inArray(userRecentSongs.playedAt, plays.map(play => play.recent.playedAt)),
         isNotNull(userRecentSongs.metadata),
       ));
-    const playKey = (songId: bigint, playedAt: Date) => `${songId}@${playedAt.getTime()}`;
-    const done = new Set(detailed.map(row => playKey(row.songId, row.playedAt)));
+    const playKey = (parentId: bigint, playedAt: Date) => `${parentId}@${playedAt.getTime()}`;
+    const done = new Set(detailed.map(row => playKey(row.parentId, row.playedAt)));
     const pending = plays.flatMap(({ recent, form }) => {
-      const songId = persisted.chartResolution.get(chartKey(recent.chart));
-      return songId === undefined || done.has(playKey(songId, recent.playedAt)) ? [] : [{ songId, playedAt: recent.playedAt, form }];
+      const parentId = persisted.recentParentIds.get(recentKey(recent));
+      return parentId === undefined || done.has(playKey(parentId, recent.playedAt)) ? [] : [{ parentId, playedAt: recent.playedAt, form }];
     });
 
     let errorCount = 0;
-    for (const { songId, playedAt, form } of pending) {
+    for (const { parentId, playedAt, form } of pending) {
       try {
         const playlog = parsePlaylog(await site.post(form.action, form.fields));
         await db
@@ -82,7 +83,8 @@ function recentDetails(site: GameSiteClient, plays: readonly ChunithmRecentRow[]
           .where(and(
             eq(userRecentSongs.userId, persisted.userId),
             eq(userRecentSongs.game, "chunithm"),
-            eq(userRecentSongs.songId, songId),
+            eq(userRecentSongs.parentId, parentId),
+            eq(userRecentSongs.region, persisted.region),
             eq(userRecentSongs.playedAt, playedAt),
           ));
       } catch (err) {
