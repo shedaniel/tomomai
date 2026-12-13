@@ -33,7 +33,7 @@ export async function persistFetchResult(input: PersistFetchResultInput): Promis
   const inFetch = (chart: ChartRef) => chart.game === game && chart.region === region && chart.version === gameVersion;
 
   if (deadline && Date.now() >= deadline) throw new Error("Fetch operation timed out before persistence");
-  const { snapshotId, chartResolution, recentSongIds, unmatched } = await db.transaction(async tx => {
+  const { snapshotId, chartResolution, recentParentIds, unmatched } = await db.transaction(async tx => {
     if (deadline) await tx.execute(sql`SELECT set_config('statement_timeout', ${String(Math.max(1, deadline - Date.now()))}, true)`);
     const { player } = fetched;
     const [insertedSnapshot] = await tx.insert(userSnapshots).values({
@@ -72,7 +72,7 @@ export async function persistFetchResult(input: PersistFetchResultInput): Promis
     await writeSnapshotScores(tx, { game, snapshotId, gameVersion, scores: resolvedScores });
 
     const resolutions = new Map([[gameVersion, { chartResolution, songsById }]]);
-    const recentSongIds = new Map<string, bigint>();
+    const recentParentIds = new Map<string, bigint>();
     const recents: (typeof userRecentSongs.$inferInsert)[] = [];
     for (const recent of fetched.recents ?? []) {
       if (!inFetch(recent.chart)) continue;
@@ -90,7 +90,7 @@ export async function persistFetchResult(input: PersistFetchResultInput): Promis
         if (song) break;
       }
       if (!song) continue;
-      recentSongIds.set(recentKey(recent), song.id);
+      recentParentIds.set(recentKey(recent), song.parentId);
       recents.push({ game, userId, songId: song.id, parentId: song.parentId, region, playedAt: recent.playedAt,
         scoreValue: recent.scoreValue, secondaryScore: recent.secondaryScore,
         comboStatus: recent.comboStatus, syncStatus: recent.syncStatus, clearStatus: recent.clearStatus,
@@ -102,7 +102,7 @@ export async function persistFetchResult(input: PersistFetchResultInput): Promis
     const events = (fetched.events ?? []).map(event => ({ ...event, game, snapshotId }));
     if (events.length) await tx.insert(userEvents).values(events);
     if (deadline && Date.now() >= deadline) throw new Error("Fetch operation timed out before persistence completed");
-    return { snapshotId, chartResolution, recentSongIds, unmatched };
+    return { snapshotId, chartResolution, recentParentIds, unmatched };
   });
 
   if (unmatched.length > 0) {
@@ -112,7 +112,7 @@ export async function persistFetchResult(input: PersistFetchResultInput): Promis
     );
   }
   return {
-    context: { game, userId, region, snapshotId, gameVersion, chartResolution, recentSongIds },
+    context: { game, userId, region, snapshotId, gameVersion, chartResolution, recentParentIds },
     notFoundScores: unmatched.map(notFoundScore),
   };
 }

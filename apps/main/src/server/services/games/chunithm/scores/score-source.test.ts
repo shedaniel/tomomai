@@ -4,7 +4,7 @@ import type { Flags } from "@/lib/flags";
 const mocks = vi.hoisted(() => ({
   login: vi.fn(), upload: vi.fn(), progress: vi.fn(),
   log: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), child() { return this; } },
-  detailedRows: [] as { songId: string; playedAt: string }[],
+  detailedRows: [] as { songId: string; parentId: string; playedAt: string }[],
 }));
 const proxy = await vi.hoisted(async () => (await import("@/test/pg-proxy")).createProxyDb());
 vi.mock("@/server/services/games/sega/budget", async (importOriginal) => ({
@@ -54,11 +54,11 @@ function fetchScores(region: "jp" | "intl" = "jp") {
   return fetchChunithmScores(ctx, createFetchRun(ctx));
 }
 
-// Plays of "Raw　Title" EXPERT resolve to song 7, as persistence resolved them.
+// Song 7 and the previous version’s song 6 both belong to parent chart 5.
 const persisted: PersistedSnapshotContext = {
   game: "chunithm", userId: "user", region: "jp", snapshotId: 1, gameVersion: 9,
   chartResolution: new Map([["Raw　Title|2|0", BigInt(7)]]),
-  recentSongIds: new Map(["2026-09-28T03:31:00Z", "2026-09-28T03:32:00Z"].map(playedAt => [`Raw　Title|2|0@${Date.parse(playedAt)}`, BigInt(7)])),
+  recentParentIds: new Map(["2026-09-28T03:31:00Z", "2026-09-28T03:32:00Z"].map(playedAt => [`Raw　Title|2|0@${Date.parse(playedAt)}`, BigInt(5)])),
 };
 
 function detailUpdates() {
@@ -146,19 +146,28 @@ it.each(sites)("reads each $region play's details after the snapshot is saved, o
   const updates = detailUpdates();
   expect(updates.map(update => update.metadata.maxCombo)).toEqual([100, 200]);
   expect(updates[0].metadata).toMatchObject({ notePercentages: { tap: 101.25 } });
-  expect(updates[0].where).toEqual(expect.arrayContaining(["user", "chunithm", "2026-09-28T03:31:00.000Z"]));
+  expect(updates[0].where).toEqual(expect.arrayContaining(["user", "chunithm", site.region, "2026-09-28T03:31:00.000Z"]));
 });
 
-it("skips plays whose details are already stored", async () => {
+it("reuses details across versions and targets missing details by parent chart and region", async () => {
   const [site] = sites;
   const requests = serveSite(site);
-  mocks.detailedRows = [{ songId: "7", playedAt: "2026-09-28 03:31:00" }];
+  mocks.detailedRows = [
+    { songId: "6", parentId: "5", playedAt: "2026-09-28 03:31:00" },
+    { songId: "8", parentId: "9", playedAt: "2026-09-28 03:32:00" },
+  ];
   const { enrich } = await fetchScores();
   await enrich!(persisted);
   expect(requests.filter(path => path.startsWith("POST record/playlog"))).toHaveLength(1);
   expect(detailUpdates().map(update => update.metadata.maxCombo)).toEqual([200]);
   // Only a stored playlog makes a play detailed, and a fake cannot evaluate that filter.
-  expect(proxy.queries.find(query => query.sql.startsWith("select"))?.sql).toContain('"metadata" is not null');
+  const lookup = proxy.queries.find(query => query.sql.startsWith("select"));
+  expect(lookup?.sql).toContain('"metadata" is not null');
+  expect(lookup?.params).toContain("jp");
+  const update = proxy.queries.find(query => query.sql.startsWith("update"));
+  expect(update?.sql).toContain('"parentId" =');
+  expect(update?.sql).not.toContain('"songId" =');
+  expect(detailUpdates()[0].where.map(String)).toEqual(expect.arrayContaining(["5", "jp", "2026-09-28T03:32:00.000Z"]));
 });
 
 it("keeps reading the other plays when one detail page cannot be read", async () => {

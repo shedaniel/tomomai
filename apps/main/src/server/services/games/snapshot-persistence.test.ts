@@ -47,7 +47,7 @@ it("persists the captured version and zero scores, and returns the snapshot's co
   ] });
   expect(proxy.inserted("user_snapshots")).toEqual([expect.objectContaining({ game: "maimai", gameVersion: 14 })]);
   expect(persisted).toEqual({
-    context: { game: "maimai", userId: "same-user", region: "jp", snapshotId: 1, gameVersion: 14, chartResolution, recentSongIds: new Map() },
+    context: { game: "maimai", userId: "same-user", region: "jp", snapshotId: 1, gameVersion: 14, chartResolution, recentParentIds: new Map() },
     notFoundScores: [],
   });
   expect(state.log.warn).not.toHaveBeenCalled();
@@ -98,7 +98,7 @@ it("persists recent plays with their chart, track and maximum secondary score", 
     game: "maimai", userId: "same-user", songId: BigInt(7), parentId: BigInt(5), region: "jp",
     scoreValue: 1005000, secondaryScore: 2100, maxSecondaryScore: 2400, track: 3,
   })]);
-  expect(context.recentSongIds).toEqual(new Map([[recentKey(recent), BigInt(7)]]));
+  expect(context.recentParentIds).toEqual(new Map([[recentKey(recent), BigInt(5)]]));
 });
 
 it("matches each recent play in the version it was played in, either side of a cutoff", async () => {
@@ -108,14 +108,16 @@ it("matches each recent play in the version it was played in, either side of a c
   const after = recentAt(chart, "2026-09-17T07:00:00+09:00");
   const { context } = await persistFetchResult({ ...persist, fetched: { ...fetched, recents: [before, after] } });
   expect(proxy.inserted("user_recent_songs").map(row => [row.songId, row.parentId])).toEqual([[BigInt(6), BigInt(5)], [BigInt(7), BigInt(5)]]);
-  expect(context.recentSongIds).toEqual(new Map([[recentKey(before), BigInt(6)], [recentKey(after), BigInt(7)]]));
+  expect(context.recentParentIds).toEqual(new Map([[recentKey(before), BigInt(5)], [recentKey(after), BigInt(5)]]));
   expect(state.resolveCharts.mock.calls.map(call => call[3])).toEqual([14, 13]);
 });
 
 it("matches a recent play in the fetch's version when the version it was played in lacks the chart", async () => {
   const chart = { game: "maimai" as const, region: "jp" as const, version: 14, songName: "Recent", chartType: 1, difficulty: 3 };
   resolveByVersion(chart, { 14: 7 });
-  await persistFetchResult({ ...persist, fetched: { ...fetched, recents: [recentAt(chart, "2026-09-01T00:00:00Z")] } });
+  const recent = recentAt(chart, "2026-09-01T00:00:00Z");
+  const { context } = await persistFetchResult({ ...persist, fetched: { ...fetched, recents: [recent] } });
+  expect(context.recentParentIds.get(recentKey(recent))).toBe(BigInt(5));
   expect(proxy.inserted("user_recent_songs")).toEqual([expect.objectContaining({ songId: BigInt(7), parentId: BigInt(5) })]);
 });
 

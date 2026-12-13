@@ -18,7 +18,7 @@ export function chartKey(chart: Pick<ChartRef, "songName" | "difficulty" | "char
   return `${chart.songName}|${chart.difficulty}|${chart.chartType}`;
 }
 
-/** A recent play's key in PersistedSnapshotContext.recentSongIds. */
+/** A recent play's key in PersistedSnapshotContext.recentParentIds. */
 export function recentKey(recent: Pick<NormalizedRecent, "chart" | "playedAt">): string {
   return `${chartKey(recent.chart)}@${recent.playedAt.getTime()}`;
 }

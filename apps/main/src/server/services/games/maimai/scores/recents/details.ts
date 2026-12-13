@@ -26,6 +26,7 @@ export async function fetchAndInsertRecentSongsData(
     .where(and(
       eq(userRecentSongs.userId, userId),
       eq(userRecentSongs.game, "maimai"),
+      eq(userRecentSongs.region, region),
       inArray(userRecentSongs.playedAt, recentSongsData.map(r => r.playedAt)),
       gt(maimaiRecentSongDetails.maxCombo, 0),
     ));
@@ -143,6 +144,7 @@ export async function fetchAndInsertRecentSongsData(
       .where(and(
         eq(userRecentSongs.userId, userId),
         eq(userRecentSongs.game, "maimai"),
+        eq(userRecentSongs.region, region),
         inArray(userRecentSongs.playedAt, validResults.map(result => result.recentSong.playedAt)),
       ));
 
