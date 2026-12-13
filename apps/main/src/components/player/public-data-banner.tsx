@@ -1,4 +1,6 @@
-import { getCurrentGame } from "@/lib/games/current";
+"use client";
+
+import { useGame } from "@/components/providers/game-provider";
 import { formatGameRating } from "@/lib/games/presentation";
 import { RegionSwitcherClient } from "@/components/region-switcher";
 import { Badge } from "@tomomai/ui";
@@ -23,7 +25,7 @@ export function PublicDataBanner({
   profileUsername,
 }: PublicDataBannerProps) {
   const t = useTranslations();
-  const game = getCurrentGame().id;
+  const game = useGame().id;
 
   const format = useFormatter();
 

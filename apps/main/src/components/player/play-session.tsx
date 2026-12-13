@@ -2,6 +2,7 @@
 
 import { Expand } from "@/components/animate-ui/primitives/effects/expand";
 import { useId, useState } from "react";
+import { subDays } from "date-fns";
 import { ChevronDown, ImageDown, MapPin } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { Button } from "@tomomai/ui";
@@ -39,7 +40,7 @@ function SessionHeader({ session, count, creditCount, filtered }: {
   const dateKey = (date: Date) => format.dateTime(date, { year: "numeric", month: "numeric", day: "numeric" });
   const date = dateKey(end);
   const heading = date === dateKey(now) ? t("recentPlays.today")
-    : date === dateKey(new Date(now.getTime() - 86400000)) ? t("recentPlays.yesterday")
+    : date === dateKey(subDays(now, 1)) ? t("recentPlays.yesterday")
     : format.dateTime(end, { ...day, year: "numeric" });
   const rating = filtered ? null : sessionRating(session);
   const delta = (n: number) => format.number(n, { signDisplay: "exceptZero" });
