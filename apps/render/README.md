@@ -59,5 +59,5 @@ requests (unlike Vercel lambdas).
 - `apps/main` owns the `/api/export-image`, `/api/last-credit` and
   `/api/daily-plays` routes. Each game's server module builds the message, and
   the routes mint a short-lived signed token and 302 to this service's `/img`
-  (web) or POST `/discord/render` (Discord followup). See
-  `apps/main/src/lib/render-token.ts` and `render-client.ts`.
+  (web) or POST a signed Discord delivery token to `/discord/render` (Discord
+  followup). See `apps/main/src/lib/render-token.ts` and `render-client.ts`.

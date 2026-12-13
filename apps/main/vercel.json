@@ -1,5 +1,5 @@
 {
-  "installCommand": "pnpm install --filter @tomomai/site... --config.node-linker=hoisted",
+  "installCommand": "pnpm install --filter @tomomai/site...",
   "functions": {
     "src/app/**/*": {
       "includeFiles": "node_modules/kuromoji/dict/*"

@@ -96,6 +96,9 @@ function buildOperation(route: RouteSpec) {
 
   const parameters = [...parameterDocs(route.params, "path"), ...parameterDocs(route.query, "query")];
   if (parameters.length) operation.parameters = parameters;
+  if (route.body) {
+    operation.requestBody = { required: true, content: { "application/json": { schema: safeJsonSchema(route.body) } } };
+  }
 
   // Responses
   const redirect = isGameRoute(route) && route.redirect;
@@ -112,6 +115,10 @@ function buildOperation(route: RouteSpec) {
   if (route.scope !== "public") {
     responses["401"] = errorRef("Missing API key");
     responses["403"] = errorRef("Invalid or expired token, or missing required scope");
+    responses["503"] = {
+      ...errorRef(`Token verification temporarily unavailable (${apiErrorCodes(503).join(" or ")})`),
+      headers: RETRY_AFTER,
+    };
   }
   if (isGameRoute(route)) {
     responses["400"] = errorRef(`Invalid game, region, path, or query parameter (${apiErrorCodes(400).join(" or ")})`);

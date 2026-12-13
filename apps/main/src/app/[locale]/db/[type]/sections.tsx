@@ -4,6 +4,7 @@ import { getLocale } from "@/i18n/locale-server";
 import type { FrontendGame } from "@/lib/games/frontend";
 import type { CatalogSectionId } from "@/lib/games/types";
 import { getAllUniqueSongsCached } from "@/server/queries/songs-cache";
+import { serializeJsonLd } from "@/lib/seo";
 import { getDatabaseCopy } from "../catalog-copy";
 
 const StatsDatabase = dynamic(() => import("@/components/games/maimai/db/stats-database").then(m => m.StatsDatabase));
@@ -22,7 +23,7 @@ const songs: SectionView = async game => {
     description: copy.description,
     numberOfItems: catalog.length,
   };
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />;
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />;
 };
 
 /** What /db/[type] renders for each section the served game offers. */

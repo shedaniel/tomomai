@@ -54,6 +54,10 @@ describe("OpenAPI document", () => {
     expect(me.responses["400"]).toBeUndefined();
     expect(me.responses["422"]).toBeUndefined();
     expect(me.parameters).toBeUndefined();
+    expect(me.responses["503"].description).toContain("AUTH_UNAVAILABLE");
+    expect(me.responses["503"].headers?.["Retry-After"]).toBeDefined();
+    expect(fetch.responses["503"].description).toContain("AUTH_UNAVAILABLE");
+    expect(operation("get", "/api/v1/games/{game}/songs").responses["503"]).toBeUndefined();
   });
 
   it("documents the shared rate limits on every route", () => {

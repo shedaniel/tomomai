@@ -33,12 +33,12 @@ export function SettingsFooter() {
     <div
       ref={bar}
       className={cn(
-        "mt-10 flex items-center justify-end gap-2 border-t pt-6",
-        isDirty && "glass-strong sticky bottom-4 z-20 rounded-xl border px-4 py-3 shadow-lg",
+        "mt-8 flex flex-wrap items-center justify-end gap-2 border-t pt-5",
+        isDirty && "sticky bottom-3 z-20 rounded-xl border border-primary/25 bg-card px-3 py-3 shadow-lg sm:bottom-5 sm:px-4",
       )}
     >
       {isDirty && (
-        <p className="mr-auto text-sm text-muted-foreground" role="status">
+        <p className="mr-auto basis-full text-sm font-medium text-primary sm:basis-auto" role="status">
           {t("settings.unsaved.bar")}
         </p>
       )}

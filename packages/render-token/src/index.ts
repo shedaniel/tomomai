@@ -35,6 +35,15 @@ export {
   verifyRenderToken,
 } from "./token";
 export type { VerifyResult } from "./token";
+export {
+  isValidDiscordTarget,
+  mintDiscordDeliveryToken,
+  verifyDiscordDeliveryToken,
+} from "./discord-delivery";
+export type {
+  DiscordDelivery,
+  DiscordDeliveryVerifyResult,
+} from "./discord-delivery";
 export type {
   Difficulty,
   FullCombo,

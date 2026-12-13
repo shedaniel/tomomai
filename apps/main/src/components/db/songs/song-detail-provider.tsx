@@ -45,15 +45,15 @@ function SongDetailDrawer({ publicId, open, onClose }: { publicId: string | null
   const t = useTranslations();
   return (
     <Drawer open={open} onOpenChange={next => { if (!next) onClose(); }}>
-      <DrawerContent className="mx-auto h-dvh max-h-[90dvh] w-[calc(min(100dvw-1rem,42rem))] bg-background shadow-2xl">
+      <DrawerContent className="mx-auto h-dvh max-h-[90dvh] w-[calc(min(100dvw,44rem))] bg-background shadow-2xl data-[vaul-drawer-direction=bottom]:rounded-t-3xl overflow-clip">
         <VisuallyHidden>
           <DrawerTitle>{t("db.songs.detail.title")}</DrawerTitle>
           <DrawerDescription>{t("db.songs.detail.artist")}</DrawerDescription>
         </VisuallyHidden>
-        <div className="relative overflow-y-auto px-6 pb-8" style={{ scrollbarGutter: "stable" }}>
-          <div className="absolute top-2 right-3 z-20">
-            <Button variant="secondary" size="icon" className="h-8 w-8 rounded-full" onClick={onClose} aria-label={t("common.close")}>
-              <X className="h-4 w-4 stroke-3 text-neutral-400" />
+        <div className="relative overflow-y-auto px-4 sm:px-6 pb-8" style={{ scrollbarGutter: "stable" }}>
+          <div className="absolute top-3 right-7 z-20 sm:right-9">
+            <Button variant="secondary" size="icon" className="size-8 rounded-full bg-background text-foreground shadow-sm" onClick={onClose} aria-label={t("common.close")}>
+              <X className="h-4 w-4 stroke-3" />
             </Button>
           </div>
           {publicId && <SongDetailById publicId={publicId} />}

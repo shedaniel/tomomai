@@ -46,10 +46,12 @@ export async function consumeMonthly(userId: string, cost: number): Promise<Quot
 
 // Atomically subtract `cost` from the counter, clamped at zero, preserving
 // the existing month-end TTL. Bare DECRBY would drift the counter negative
-// if a refund races ahead of (or duplicates) the matching INCRBY.
-const REFUND_LUA = `
-  local v = tonumber(redis.call('GET', KEYS[1]) or '0')
-  local n = math.max(0, v - tonumber(ARGV[1]))
+// if a refund races ahead of (or duplicates) the matching INCRBY. A missing
+// key is left alone: SET would create it without a TTL.
+export const REFUND_LUA = `
+  local v = redis.call('GET', KEYS[1])
+  if not v then return 0 end
+  local n = math.max(0, tonumber(v) - tonumber(ARGV[1]))
   redis.call('SET', KEYS[1], n, 'KEEPTTL')
   return n
 `;

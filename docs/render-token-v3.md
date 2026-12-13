@@ -206,3 +206,33 @@ exact instances.
 | `now > exp` | 410 | `expired` |
 | `songId` not in catalog | 502 | stale chart (log + fail) |
 | Structural underflow in parse | 401 | `malformed` |
+
+## Discord delivery token
+
+`POST /discord/render` does not accept a bare render token. apps/main wraps the
+render token and the Discord target in a delivery token, so no field that
+reaches the Discord webhook URL or message body arrives unsigned:
+
+```
+body    = JSON {"t": renderToken, "a": applicationId, "i": interactionToken,
+                "p": payloadJson (string), "f": filename}
+subkey  = HMAC-SHA256(RENDER_TOKEN_SECRET, "tomomai/render/discord-delivery/v1")
+token   = base64url(body) || "." || base64url(HMAC-SHA256(subkey, body))
+```
+
+The request body is `{"d": token}`. The derived subkey keeps the two token kinds
+apart: a user-facing `/img` token never verifies as a delivery token, and a
+delivery token never verifies on `/img`. The signature covers the exact JSON
+bytes, and render forwards `p` to Discord verbatim. After verifying, render
+also requires `applicationId` to match `^\d{17,20}$`, `interactionToken`
+`^[A-Za-z0-9._-]+$` and `filename` `^[A-Za-z0-9._-]+$`, then verifies the inner
+render token as usual (including `exp`).
+
+| Condition | HTTP status | reason |
+|-----------|-------------|--------|
+| Missing `d` | 400 | |
+| Delivery HMAC mismatch / malformed | 401 | `bad-signature` / `malformed` |
+| Target field fails validation | 401 | `invalid-target` |
+
+Deploy render and main together: each side rejects the other's old request
+shape. During the gap apps/main posts its text fallback instead of the image.

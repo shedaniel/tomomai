@@ -21,7 +21,7 @@ and it is what a client should branch on. A moved path also carries
 | `422` | The game is not enabled on this deployment, or does not offer this endpoint. | Don't retry. The endpoint reference lists the games each endpoint serves. |
 | `429` | A rate limit or the monthly quota was exceeded, or fetches were started too often. | Wait the `Retry-After` seconds before retrying. |
 | `500` | Server error. | Retry with exponential backoff. If it persists, file an issue. |
-| `503` | The game site is in its maintenance window. | Wait the `Retry-After` seconds before retrying. |
+| `503` | The game site is in its maintenance window, or the token could not be verified right now (`AUTH_UNAVAILABLE`). | Wait the `Retry-After` seconds before retrying. `AUTH_UNAVAILABLE` does not mean the token is revoked, so keep the user signed in. |
 
 ## Error codes
 

@@ -1,15 +1,14 @@
 "use client";
 
-import { motion } from "motion/react";
-import { Link } from "@/i18n/navigation"
+import { motion, useReducedMotion } from "motion/react";
+import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { CoverImage } from "@/components/cover-image";
-import { ChartLevel } from "@/components/games/chart-level";
+import { SongLevels, useJacketRing } from "./song-levels";
 import { ChartTypeBadge } from "@/components/games/chart-type-badge";
 import { UniqueSong } from "./types";
 import { useGame } from "@/components/providers/game-provider";
 import { codeOf } from "@/lib/games/codes";
-import { getGameDifficulty, getGameChartType } from "@/lib/games/presentation";
 
 interface SongRowProps {
   song: UniqueSong;
@@ -23,19 +22,21 @@ interface SongRowProps {
 export function SongRow({ song, index, isSelected, onSelect, disableInitialAnimation }: SongRowProps) {
   const game = useGame().id;
   const href = `/db/songs/${encodeURIComponent(song.slug)}`;
-  const isSingleDifficulty = song.difficulties.length === 1;
-  const singleDiff = isSingleDifficulty ? song.difficulties[0] : null;
+  const reducedMotion = useReducedMotion();
+  const singleDiff = song.difficulties.length === 1 ? song.difficulties[0] : null;
   const typeCode = codeOf(game, "chartType", song.type);
-  const difficultyCode = singleDiff ? codeOf(game, "difficulty", singleDiff.difficulty) : null;
+  const ring = useJacketRing(typeCode, singleDiff);
 
   const handleClick = (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     e.preventDefault();
     onSelect(song);
   };
 
   return (
     <motion.div
-      initial={disableInitialAnimation ? false : { opacity: 0, x: -10 }}
+      className="min-w-0"
+      initial={disableInitialAnimation || reducedMotion ? false : { opacity: 0, x: -10 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{
         duration: 0.3,
@@ -48,39 +49,30 @@ export function SongRow({ song, index, isSelected, onSelect, disableInitialAnima
         href={href}
         prefetch={false}
         onClick={handleClick}
+        aria-current={isSelected ? "page" : undefined}
         className={cn(
-          "flex items-center gap-3 py-2 px-2 rounded-lg hover:bg-muted/50 transition-colors",
-          isSelected && "bg-violet-100 hover:bg-violet-100"
+          "group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-primary lg:gap-4",
+          isSelected && "bg-primary/10 hover:bg-primary/10"
         )}
       >
+        <span aria-hidden className="hidden w-8 shrink-0 text-center font-mono text-xs text-muted-foreground lg:block">{String(index + 1).padStart(2, "0")}</span>
         <CoverImage
           coverUrl={song.cover}
-          alt={song.songName}
-          className={cn(
-            "w-10 h-10 rounded ring-2 ring-offset-2 ring-offset-background",
-            difficultyCode === null ? getGameChartType(game, typeCode).classes.ring : getGameDifficulty(game, difficultyCode).classes.ring,
-          )}
-          width={40}
-          height={40}
+          alt=""
+          className={cn("size-14 shrink-0 rounded-md object-cover ring-2 ring-offset-2 ring-offset-background", ring)}
+          width={64}
+          height={64}
           loading="lazy"
         />
-
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="font-medium truncate">{song.songName}</h2>
-            <ChartTypeBadge typeCode={typeCode} variant="label" />
-            {singleDiff && difficultyCode !== null && (
-              <span className={cn(
-                "text-[10px] px-1.5 py-0.5 rounded font-medium shrink-0",
-                getGameDifficulty(game, difficultyCode).classes.chip,
-              )}>
-                {getGameDifficulty(game, difficultyCode).shortLabel} <ChartLevel chart={singleDiff} />
-              </span>
-            )}
+        <div className="grid min-w-0 flex-1 items-center gap-y-2 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h2 className="truncate font-semibold tracking-tight group-hover:text-primary" title={song.songName}>{song.songName}</h2>
+              <ChartTypeBadge typeCode={typeCode} variant="label" />
+            </div>
+            <p className="truncate text-sm text-muted-foreground" title={song.artist}>{song.artist}</p>
           </div>
-          <p className="text-xs text-muted-foreground truncate">
-            {song.artist}
-          </p>
+          <SongLevels charts={song.difficulties} className="gap-2 xl:gap-3 lg:text-sm [&>span]:min-w-6 xl:[&>span]:min-w-9" />
         </div>
       </Link>
     </motion.div>

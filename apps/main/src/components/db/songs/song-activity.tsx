@@ -56,7 +56,7 @@ export function SongPhotos({ photos }: { photos: readonly Photo[] }) {
           return (
             <a key={photo.id} href={url} target="_blank" rel="noopener noreferrer" className="group space-y-1">
               <div className="aspect-video overflow-hidden rounded-md bg-muted">
-                <img src={url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span className={cn("font-bold", difficulty.classes.text)}>{difficulty.shortLabel}</span>

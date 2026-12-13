@@ -31,8 +31,8 @@ export default async function SettingsLayout({
   const flags = await useFlags();
 
   return (
-    <div className="container mx-auto max-w-200 px-4 py-8 overflow-x-hidden">
-      <div className="mb-8 flex items-center justify-between gap-4">
+    <div className="container mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mb-5 flex items-center justify-between gap-4 border-b pb-5 sm:mb-8">
         <Link href="/">
           <BrandLogo section="dashboard" height={44} priority />
         </Link>
@@ -40,8 +40,8 @@ export default async function SettingsLayout({
       </div>
 
       <UnsavedChangesProvider>
-        <div className="flex sm:flex-row flex-col gap-6 sm:gap-8">
-          <aside className="shrink-0">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-8 lg:gap-12">
+          <aside className="shrink-0 sm:sticky sm:top-6">
             <SettingsSidebar flags={flags} />
           </aside>
 

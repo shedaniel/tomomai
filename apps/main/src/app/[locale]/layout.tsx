@@ -5,8 +5,9 @@ import { Toaster } from "@tomomai/ui";
 import { TurnstilePreclearance } from "@tomomai/ui/turnstile";
 import { VercelToolbar } from "@vercel/toolbar/next";
 import type { Metadata } from "next";
-import { NextIntlClientProvider, hasLocale } from 'next-intl';
-import { getMessages, getTranslations } from 'next-intl/server';
+import { BrowserIntlProvider } from '@/components/providers/browser-intl-provider';
+import { hasLocale } from 'next-intl';
+import { getMessages, getTimeZone, getTranslations } from 'next-intl/server';
 import { setStaticLocale } from '@/i18n/locale-server';
 import { notFound } from 'next/navigation';
 import localFont from "next/font/local";
@@ -14,7 +15,7 @@ import { routing } from '@/i18n/routing';
 import type { Locale } from '@tomomai/i18n/locale';
 import { getThemeOrDefault, getThemeStyleProperties, themeNoFlashScript } from '@/lib/themes';
 import { resolveBaseUrl } from '@/lib/base-url';
-import { siteJsonLd } from '@/lib/seo';
+import { serializeJsonLd, siteJsonLd } from '@/lib/seo';
 import { SiteFooter } from '@/components/site-footer';
 import { PreMaintenanceBanner } from '@/components/pre-maintenance-banner';
 import { GameProvider } from '@/components/providers/game-provider';
@@ -81,7 +82,7 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   await setStaticLocale(locale);
 
-  const messages = await getMessages();
+  const [messages, timeZone] = await Promise.all([getMessages(), getTimeZone()]);
   const typedLocale = locale as Locale;
   const game = getCurrentGame();
 
@@ -102,14 +103,14 @@ export default async function LocaleLayout({ children, params }: Props) {
           <script
             key={i}
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(entry) }}
+            dangerouslySetInnerHTML={{ __html: serializeJsonLd(entry) }}
           />
         ))}
       </head>
       <body
         className={`${inter.variable} ${geistMono.variable} ${murecho.variable} antialiased bg-background flex min-h-dvh flex-col`}
       >
-        <NextIntlClientProvider messages={messages}>
+        <BrowserIntlProvider locale={typedLocale} messages={messages} timeZone={timeZone}>
           <GameProvider game={game}>
             <LocaleProvider initialLocale={typedLocale}>
               <ThemeProvider>
@@ -130,7 +131,7 @@ export default async function LocaleLayout({ children, params }: Props) {
               </ThemeProvider>
             </LocaleProvider>
           </GameProvider>
-        </NextIntlClientProvider>
+        </BrowserIntlProvider>
       </body>
     </html>
   );

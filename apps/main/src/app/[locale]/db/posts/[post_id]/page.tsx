@@ -3,7 +3,7 @@ import { getLocale, setStaticLocale } from "@/i18n/locale-server";
 import { ExternalMarkdownLink, markdownBaseComponents } from "@tomomai/markdown";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import { Metadata } from "next";
-import { breadcrumbJsonLd, buildPageMetadata, localizePath, MISSING_PAGE_METADATA } from "@/lib/seo";
+import { breadcrumbJsonLd, buildPageMetadata, localizePath, MISSING_PAGE_METADATA, serializeJsonLd } from "@/lib/seo";
 import { resolveBaseUrl } from "@/lib/base-url";
 import { Link } from "@/i18n/navigation"
 import { notFound } from "next/navigation";
@@ -116,11 +116,11 @@ export default async function PostPage({ params }: PostPageProps) {
     <div className="container mx-auto max-w-3xl px-4 py-12">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumb) }}
       />
       {/* Header with back link and language switcher */}
       <div className="mb-8 flex items-center justify-between">

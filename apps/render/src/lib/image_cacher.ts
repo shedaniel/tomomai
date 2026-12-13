@@ -24,10 +24,22 @@ function generateUrlHash(url: string): string {
   return createHash('md5').update(url).digest('hex');
 }
 
+function isHostOrSubdomain(hostname: string, domain: string): boolean {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
+export function isMaimaidxJpHost(url: string): boolean {
+  try {
+    return isHostOrSubdomain(new URL(url).hostname, 'maimaidx.jp');
+  } catch {
+    return false;
+  }
+}
+
 function isMaimaidxDomain(url: string): boolean {
   try {
     const urlObj = new URL(url);
-    return SAFE_MAIMAI_IMAGE_URLS.some(domain => urlObj.hostname.includes(domain));
+    return SAFE_MAIMAI_IMAGE_URLS.some(domain => isHostOrSubdomain(urlObj.hostname, domain));
   } catch {
     return false;
   }
@@ -48,18 +60,20 @@ export async function cacheImage(url: string): Promise<void> {
     } catch {
     }
 
-    const { Agent } = await import('undici');
-    const httpsAgent = new Agent({
-      connect: { rejectUnauthorized: false },
-    });
-
-    const response = await fetch(url, {
-      // @ts-ignore - dispatcher property exists but TypeScript doesn't recognize it
-      dispatcher: httpsAgent,
+    const requestInit: RequestInit = {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
       },
-    });
+    };
+    if (isMaimaidxJpHost(url)) {
+      const { Agent } = await import('undici');
+      // @ts-ignore - dispatcher property exists but TypeScript doesn't recognize it
+      requestInit.dispatcher = new Agent({
+        connect: { rejectUnauthorized: false },
+      });
+    }
+
+    const response = await fetch(url, requestInit);
 
     if (!response.ok) {
       throw new Error(`Failed to fetch image: ${response.status} ${response.statusText}`);

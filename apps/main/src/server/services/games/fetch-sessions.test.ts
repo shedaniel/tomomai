@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   storedToken: "stored-token" as string | null,
   pendingSessions: [] as ProxyRow[],
   sessions: [] as ProxyRow[],
+  stillPending: true,
 }));
 vi.mock("@/lib/db", () => ({ db: proxy.db }));
 vi.mock("./registry", () => ({ GAME_SERVER_MODULES: {
@@ -34,7 +35,7 @@ vi.mock("next/server", () => ({ after: vi.fn() }));
 
 import { FetchStageError } from "./fetch-run";
 import { FetchStartError } from "./fetch-errors";
-import { getScoreFetchStatus, startScoreFetch } from "./fetch-sessions";
+import { getScoreFetchStatus, isStaleSession, startScoreFetch } from "./fetch-sessions";
 
 const fetched: GameFetchResult = {
   player: { displayName: "Player", rating: 10000, title: "Title", titleType: 0, iconUrl: "", totalPlayCount: 1, currentVersionPlayCount: 1 },
@@ -60,6 +61,9 @@ function answerStored({ sql, table, params }: ProxyQuery) {
   if (table === "user_tokens" && reading) return state.storedToken === null ? [] : [{ token: `encrypted:${state.storedToken}` }];
   if (table !== "fetch_sessions") return undefined;
   if (sql.startsWith("insert")) return [{ id: "1" }];
+  if (sql.startsWith("update") && sql.includes(" returning ")) {
+    return state.stillPending ? [{ status: "failed", completedAt: "2026-09-27 03:00:00", errorMessage: proxy.updated("fetch_sessions").at(-1)?.values.errorMessage }] : [];
+  }
   if (reading) return params.includes("pending") ? state.pendingSessions : state.sessions;
 }
 
@@ -79,6 +83,7 @@ beforeEach(() => {
   state.storedToken = "stored-token";
   state.pendingSessions = [];
   state.sessions = [];
+  state.stillPending = true;
   state.fetch.mockResolvedValue({ result: fetched });
   state.rejectStoredToken.mockReturnValue(null);
   state.persist.mockResolvedValue({ context: persisted, notFoundScores: [] });
@@ -125,7 +130,7 @@ it("fails a session left pending past three minutes and admits the new fetch", a
   const started = await startScoreFetch(start);
   await started.backgroundWork;
   const [sweep] = proxy.updated("fetch_sessions");
-  expect(sweep).toMatchObject({ values: { status: "failed", errorMessage: "Fetch timed out after 3 minutes" }, where: [BigInt(9)] });
+  expect(sweep).toMatchObject({ values: { status: "failed", errorMessage: "Fetch timed out after 3 minutes" }, where: [BigInt(9), "pending"] });
   expect(proxy.inserted("fetch_sessions")).toHaveLength(1);
 });
 
@@ -230,7 +235,7 @@ it("aborts a timed-out provider and keeps its late result from overwriting failu
 });
 
 it("reads the unmatched scores a session stored", async () => {
-  state.sessions = [{ id: "public", status: "completed", startedAt: "2026-09-27 02:59:00", completedAt: "2026-09-27 03:00:00", errorMessage: null, statusStates: "login", extraData: { notFoundScores: missing } }];
+  state.sessions = [{ rowId: "5", id: "public", status: "completed", startedAt: "2026-09-27 02:59:00", completedAt: "2026-09-27 03:00:00", errorMessage: null, statusStates: "login", extraData: { notFoundScores: missing } }];
   await expect(getScoreFetchStatus({ userId: "same-user", game: "maimai", region: "jp" })).resolves.toEqual({
     id: "public",
     status: "completed",
@@ -246,6 +251,58 @@ it.each([
   { row: "an invalid report", extraData: { notFoundScores: [{ songName: 1 }] } },
   { row: "a JSON string report of code keys from before the codes", extraData: JSON.stringify({ notFoundScores: [{ songName: "Missing", difficulty: "master", musicType: "std" }] }) },
 ])("reads no unmatched scores from a session with $row", async ({ extraData }) => {
-  state.sessions = [{ id: "public", status: "completed", startedAt: "2026-09-27 02:59:00", completedAt: "2026-09-27 03:00:00", errorMessage: null, statusStates: "login", extraData }];
+  state.sessions = [{ rowId: "5", id: "public", status: "completed", startedAt: "2026-09-27 02:59:00", completedAt: "2026-09-27 03:00:00", errorMessage: null, statusStates: "login", extraData }];
   await expect(getScoreFetchStatus({ userId: "same-user", game: "maimai", region: "jp" })).resolves.toMatchObject({ notFoundScores: null });
+});
+
+it("counts a session as stale only once it has run past three minutes", () => {
+  const now = Date.now();
+  expect(isStaleSession(new Date(now - 3 * 60 * 1000), now)).toBe(false);
+  expect(isStaleSession(new Date(now - 3 * 60 * 1000 - 1), now)).toBe(true);
+  expect(isStaleSession(new Date(now - 60 * 1000))).toBe(false);
+});
+
+function statusRow(status: string, startedSecondsAgo: number) {
+  const { id, publicId, ...row } = sessionRow(startedSecondsAgo);
+  return { ...row, rowId: id, id: publicId, status, completedAt: null, errorMessage: null, statusStates: "login", extraData: null };
+}
+
+it("fails a session left pending past three minutes when its status is read", async () => {
+  state.sessions = [statusRow("pending", 4 * 60)];
+  await expect(getScoreFetchStatus({ userId: "same-user", game: "maimai", region: "jp" })).resolves.toMatchObject({
+    id: "session",
+    status: "failed",
+    completedAt: new Date("2026-09-27T03:00:00Z"),
+    errorMessage: "Fetch timed out after 3 minutes",
+    statusStates: "login",
+  });
+  expect(proxy.updated("fetch_sessions")).toEqual([{
+    values: { status: "failed", errorMessage: "Fetch timed out after 3 minutes", completedAt: expect.any(String) },
+    where: [BigInt(9), "pending"],
+  }]);
+});
+
+it.each([
+  { row: "a pending session within three minutes", session: () => statusRow("pending", 60), status: "pending" },
+  { row: "an old completed session", session: () => statusRow("completed", 60 * 60), status: "completed" },
+  { row: "an old failed session", session: () => statusRow("failed", 60 * 60), status: "failed" },
+])("reads $row as stored", async ({ session, status }) => {
+  state.sessions = [session()];
+  await expect(getScoreFetchStatus({ userId: "same-user", game: "maimai", region: "jp" })).resolves.toMatchObject({ status, errorMessage: null });
+  expect(proxy.updated("fetch_sessions")).toEqual([]);
+});
+
+it("reads the stored state of a stale session that settled before it could be failed", async () => {
+  state.stillPending = false;
+  state.sessions = [statusRow("pending", 4 * 60)];
+  proxy.answer(query => {
+    const reread = query.sql.startsWith("select") && !query.params.includes("same-user");
+    return reread ? [{ ...statusRow("completed", 4 * 60), completedAt: "2026-09-27 02:58:00" }] : answerStored(query);
+  });
+  await expect(getScoreFetchStatus({ userId: "same-user", game: "maimai", region: "jp" })).resolves.toMatchObject({
+    status: "completed",
+    completedAt: new Date("2026-09-27T02:58:00Z"),
+    errorMessage: null,
+  });
+  expect(proxy.updated("fetch_sessions")).toHaveLength(1);
 });

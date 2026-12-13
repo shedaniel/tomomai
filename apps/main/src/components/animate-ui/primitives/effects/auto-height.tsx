@@ -3,6 +3,7 @@
 import * as React from 'react';
 import {
   motion,
+  useReducedMotion,
   type HTMLMotionProps,
   type LegacyAnimationControls,
   type TargetAndTransition,
@@ -36,6 +37,7 @@ function AutoHeight({
   asChild = false,
   ...props
 }: AutoHeightProps) {
+  const reduced = useReducedMotion();
   const { ref, height } = useAutoHeight<HTMLDivElement>(deps);
 
   const Comp = asChild ? Slot : motion.div;
@@ -44,7 +46,7 @@ function AutoHeight({
     <Comp
       style={{ overflow: 'hidden', ...style }}
       animate={{ height, ...animate }}
-      transition={transition}
+      transition={reduced ? { duration: 0 } : transition}
       {...props}
     >
       <div ref={ref}>{children}</div>

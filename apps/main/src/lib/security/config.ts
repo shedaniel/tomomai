@@ -38,14 +38,17 @@ const trustedFromEnv = (process.env.TRUSTED_ORIGINS ?? "")
   .map((s) => s.trim())
   .filter(Boolean);
 
+const devOrigins =
+  process.env.NODE_ENV === 'development'
+    ? ['http://localhost:3000', 'http://localhost:3001']
+    : [];
+
 // CORS configuration
 export const CORS_CONFIG = {
   allowedOrigins: [
     'https://maimai-charts.vercel.app',
-    'http://localhost:3000',
-    'http://localhost:3001',
-    process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
-    'https://lng-tgk-aime-gw.am-all.net', // Maimai official site for login
+    ...devOrigins,
+    ...(process.env.NEXT_PUBLIC_APP_URL ? [process.env.NEXT_PUBLIC_APP_URL] : []),
     ...trustedFromEnv,
   ],
   allowedMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
@@ -55,6 +58,20 @@ export const CORS_CONFIG = {
     'X-Requested-With',
     'X-Discord-User-ID',
     'X-CSRF-Token',
+  ],
+  // Browsers hide non-safelisted response headers from scripts unless listed here.
+  exposedHeaders: [
+    'X-RateLimit-Limit',
+    'X-RateLimit-Remaining',
+    'X-RateLimit-Reset',
+    'X-RateLimit-User-Limit',
+    'X-RateLimit-User-Remaining',
+    'X-RateLimit-Cost',
+    'X-Quota-Limit',
+    'X-Quota-Remaining',
+    'X-Quota-Reset',
+    'Retry-After',
+    'x-request-id',
   ],
   maxAge: 86400, // 24 hours
 };

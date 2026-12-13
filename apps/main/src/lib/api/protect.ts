@@ -2,16 +2,19 @@ import { type NextRequest } from "next/server";
 import type { z } from "zod";
 import { createHash } from "crypto";
 import { auth } from "@/lib/auth";
-import { verifyAccessToken } from "better-auth/oauth2";
-import { API_SCOPES, isInternalScope, type ScopeKey, scopesToPermissions } from "@/lib/api/scopes";
+import { verifyJwsAccessToken } from "better-auth/oauth2";
+import { API_SCOPES, isInternalScope, isOfficialOnlyScope, type ScopeKey, scopesToPermissions } from "@/lib/api/scopes";
 import { requiredScopes, type GameRouteSpec, type RouteScope, type RouteSpec } from "@/lib/api/registry";
 import { bindGameRoute, withApiRequest, type GameHandler, type RouteContext } from "@/lib/api/route";
 import { resolveBaseUrl } from "@/lib/base-url";
+import { isOfficialClient } from "@/lib/oauth-official";
 import { db } from "@/lib/db";
 import { oauthAccessToken, oauthClient, oauthConsent } from "@/lib/db/schema-pg";
 import { and, eq } from "drizzle-orm";
 import { apiKeyLimiter, apiUserLimiter } from "@/lib/security/redis-rate-limit";
 import { consumeMonthly, peekMonthly, refundMonthly } from "@/lib/api/quota";
+import { AUTH_UNAVAILABLE } from "@/lib/api/error-codes";
+import { logger } from "@/lib/logger";
 
 export interface ApiKeyInfo {
   userId: string;
@@ -39,11 +42,17 @@ function jwtSurrogateId(token: string): string {
 
 /**
  * JWT access tokens are not stored, so revoking an authorization cannot delete them. They stay valid
- * only while the client is enabled and the user's consent for it still exists.
+ * only while the client is enabled and the user's consent for it still exists. Returns whether the
+ * client is official, or null when the grant is no longer active.
  */
-async function isJwtGrantActive(clientId: string, userId: string): Promise<boolean> {
+async function activeJwtGrant(clientId: string, userId: string): Promise<{ official: boolean } | null> {
   const [row] = await db
-    .select({ disabled: oauthClient.disabled, skipConsent: oauthClient.skipConsent, consentId: oauthConsent.id })
+    .select({
+      disabled: oauthClient.disabled,
+      skipConsent: oauthClient.skipConsent,
+      metadata: oauthClient.metadata,
+      consentId: oauthConsent.id,
+    })
     .from(oauthClient)
     .leftJoin(
       oauthConsent,
@@ -51,8 +60,41 @@ async function isJwtGrantActive(clientId: string, userId: string): Promise<boole
     )
     .where(eq(oauthClient.clientId, clientId))
     .limit(1);
-  if (!row || row.disabled) return false;
-  return row.skipConsent === true || row.consentId !== null;
+  if (!row || row.disabled) return null;
+  if (row.skipConsent !== true && row.consentId === null) return null;
+  return { official: isOfficialClient(row.metadata) };
+}
+
+const JWKS_TIMEOUT_MS = 5_000;
+const AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS = 5;
+
+/** Our own JWKS could not be read, so a JWT can be neither accepted nor refused. */
+class JwksUnavailableError extends Error {
+  override name = "JwksUnavailableError";
+}
+
+/**
+ * Fetches the JWKS for better-auth's verifier. Its own fetch reports a network failure as a TypeError,
+ * which it then treats as "not a JWT", so a JWKS outage would read as an invalid token.
+ */
+function jwksFetcher(jwksUrl: string) {
+  return async () => {
+    let res: Response;
+    try {
+      res = await fetch(jwksUrl, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(JWKS_TIMEOUT_MS),
+      });
+    } catch (cause) {
+      throw new JwksUnavailableError("JWKS fetch failed", { cause });
+    }
+    if (!res.ok) throw new JwksUnavailableError(`JWKS fetch answered ${res.status}`);
+    const body: unknown = await res.json().catch(() => null);
+    if (!body || typeof body !== "object" || !Array.isArray((body as { keys?: unknown }).keys)) {
+      throw new JwksUnavailableError("JWKS response has no keys");
+    }
+    return body as { keys: JsonWebKey[] };
+  };
 }
 
 /**
@@ -69,34 +111,36 @@ async function verifyOAuthToken(
   routeScopes: ScopeKey[],
 ): Promise<ApiKeyInfo | null> {
   if (routeScopes.some(isInternalScope)) return null;
+  const needsOfficial = routeScopes.some(isOfficialOnlyScope);
   const tokenScopes = routeScopes.filter((s) => s !== "ready");
   // ── JWT fast-path ──────────────────────────────────────────────────────
   if ((token.match(/\./g) ?? []).length === 2) {
     const baseUrl =
       process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? resolveBaseUrl();
     const issuer = `${baseUrl}/api/auth`;
+    let payload: Awaited<ReturnType<typeof verifyJwsAccessToken>> | null = null;
     try {
-      const payload = await verifyAccessToken(token, {
-        jwksUrl: `${issuer}/jwks`,
+      payload = await verifyJwsAccessToken(token, {
+        jwksFetch: jwksFetcher(`${issuer}/jwks`),
         verifyOptions: { issuer, audience: baseUrl },
-        scopes: tokenScopes as string[],
       });
-      const clientId = typeof payload.azp === "string" ? payload.azp : null;
-      if (payload.sub && clientId) {
-        if (!(await isJwtGrantActive(clientId, payload.sub))) return null;
-        const scopeList = (typeof payload.scope === "string" ? payload.scope : "")
-          .split(" ")
-          .filter(Boolean);
-        return {
-          userId: payload.sub,
-          keyId: jwtSurrogateId(token),
-          permissions: oauthPermissions(scopeList),
-          name: null,
-          expiresAt: payload.exp ? new Date(payload.exp * 1000) : null,
-        };
-      }
-    } catch {
-      // Fall through to opaque lookup.
+    } catch (err) {
+      if (err instanceof JwksUnavailableError) throw err;
+      // Bad signature, expiry or claims: not a JWT we issued, so try it as an opaque token.
+    }
+    const clientId = typeof payload?.azp === "string" ? payload.azp : null;
+    if (payload?.sub && clientId) {
+      const scopeList = (typeof payload.scope === "string" ? payload.scope : "").split(" ").filter(Boolean);
+      if (tokenScopes.some((s) => !scopeList.includes(s))) return null;
+      const grant = await activeJwtGrant(clientId, payload.sub);
+      if (!grant || (needsOfficial && !grant.official)) return null;
+      return {
+        userId: payload.sub,
+        keyId: jwtSurrogateId(token),
+        permissions: oauthPermissions(scopeList),
+        name: null,
+        expiresAt: payload.exp ? new Date(payload.exp * 1000) : null,
+      };
     }
   }
 
@@ -108,6 +152,7 @@ async function verifyOAuthToken(
       scopes: oauthAccessToken.scopes,
       expiresAt: oauthAccessToken.expiresAt,
       clientDisabled: oauthClient.disabled,
+      clientMetadata: oauthClient.metadata,
     })
     .from(oauthAccessToken)
     .innerJoin(oauthClient, eq(oauthClient.clientId, oauthAccessToken.clientId))
@@ -115,6 +160,7 @@ async function verifyOAuthToken(
     .limit(1);
 
   if (!row || !row.userId || row.clientDisabled) return null;
+  if (needsOfficial && !isOfficialClient(row.clientMetadata)) return null;
   if (row.expiresAt.getTime() <= Date.now()) return null;
   for (const required of tokenScopes) {
     if (!row.scopes.includes(required)) return null;
@@ -194,10 +240,23 @@ async function authenticate(req: NextRequest, scopes: ScopeKey[]): Promise<ApiKe
   }
 
   if (!rawKey.startsWith("tmk_")) {
-    const key = await verifyOAuthToken(rawKey, scopes);
+    let key: ApiKeyInfo | null;
+    try {
+      key = await verifyOAuthToken(rawKey, scopes);
+    } catch (err) {
+      if (!(err instanceof JwksUnavailableError)) throw err;
+      logger.error({ err }, "JWKS unavailable, cannot verify access token");
+      return Response.json(
+        { error: "Token verification is temporarily unavailable", code: AUTH_UNAVAILABLE },
+        { status: 503, headers: { "Retry-After": String(AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS) } },
+      );
+    }
     return key ?? Response.json({ error: "Invalid or expired token" }, { status: 403 });
   }
 
+  if (scopes.some(isOfficialOnlyScope)) {
+    return Response.json({ error: "Only official apps can use this endpoint" }, { status: 403 });
+  }
   const result = await auth.api.verifyApiKey({
     body: { key: rawKey, permissions: scopesToPermissions(scopes) },
   });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useReducedMotion } from "motion/react";
 import { Bar, BarChart, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@tomomai/ui";
 import { useGame, usePresentation } from "@/components/providers/game-provider";
@@ -11,7 +12,8 @@ import type { RatedScore } from "./types";
 type DistributionScore = Pick<RatedScore, "difficultyCode" | "rating">;
 
 /** How many charts of each difficulty fall into each rating range, with empty ranges kept. */
-export function RatingDistributionChart({ scores, title }: { scores: readonly DistributionScore[]; title: string }) {
+export function RatingDistributionChart({ scores, title, ready }: { scores: readonly DistributionScore[]; title: string; ready: boolean }) {
+  const reduced = useReducedMotion();
   const game = useGame().id;
   const step = usePresentation().ratingRules.distributionStep;
   const series = useMemo(
@@ -42,22 +44,28 @@ export function RatingDistributionChart({ scores, title }: { scores: readonly Di
   return (
     <div className="space-y-2 flex flex-col border border-border py-4 rounded-md">
       <span className="text-sm text-center font-semibold">{title}</span>
-      <ChartContainer config={config} className="h-[200px] w-full pr-10">
-        <BarChart data={data}>
-          <XAxis dataKey="rating" tickLine={false} tickMargin={10} axisLine={false} tick={{ fontSize: 11 }} />
-          <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
-          <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-          {series.map(({ key }, index) => (
-            <Bar
-              key={key}
-              dataKey={key}
-              stackId="difficulty"
-              fill={`var(--color-${key})`}
-              radius={index === series.length - 1 ? [2, 2, 0, 0] : [0, 0, 0, 0]}
-            />
-          ))}
-        </BarChart>
-      </ChartContainer>
+      {ready ? (
+        <ChartContainer config={config} className="h-[200px] w-full pr-10">
+          <BarChart data={data}>
+            <XAxis dataKey="rating" tickLine={false} tickMargin={10} axisLine={false} tick={{ fontSize: 11 }} />
+            <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
+            <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+            {series.map(({ key }, index) => (
+              <Bar
+                key={key}
+                isAnimationActive={!reduced}
+                animationDuration={300}
+                dataKey={key}
+                stackId="difficulty"
+                fill={`var(--color-${key})`}
+                radius={index === series.length - 1 ? [2, 2, 0, 0] : [0, 0, 0, 0]}
+              />
+            ))}
+          </BarChart>
+        </ChartContainer>
+      ) : (
+        <div aria-hidden className="mx-4 h-[200px] rounded-md bg-muted/30" />
+      )}
     </div>
   );
 }

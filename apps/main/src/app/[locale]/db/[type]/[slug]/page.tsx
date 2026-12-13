@@ -5,7 +5,7 @@ import { getAllUniqueSongsCached } from "@/server/queries/songs-cache";
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { getLocale } from "@/i18n/locale-server";
-import { breadcrumbJsonLd, buildPageMetadata, localizePath, MISSING_PAGE_METADATA } from "@/lib/seo";
+import { breadcrumbJsonLd, buildPageMetadata, localizePath, MISSING_PAGE_METADATA, serializeJsonLd } from "@/lib/seo";
 import { resolveBaseUrl } from "@/lib/base-url";
 import { safeDecodeURIComponent } from "@/lib/utils";
 
@@ -127,11 +127,11 @@ export default async function DbSlugPage({ params }: DbSlugPageProps) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(songJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(songJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumb) }}
       />
     </>
   );

@@ -4,14 +4,15 @@ import { useGame } from "@/components/providers/game-provider";
 import { isGameRegion } from "@/lib/games/frontend";
 import type { Region } from "@/lib/games/ids";
 import { CnTokenDialog } from "@/components/games/maimai/cn-token-dialog";
-import { SegaCookieWizardDialog } from "./sega-cookie-wizard";
+import { SegaLoginMethodsDialog } from "./sega-login-methods";
 import { SegaCredentialsDialog } from "./sega-credentials";
 
 interface TokenDialogProps {
   region: Region;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  onTokenUpdate: (token: string) => Promise<void>;
+  /** Saves the token and starts a fetch. Without one, the fetch uses the stored token. */
+  onTokenUpdate: (token?: string) => Promise<void>;
   startSessionPolling?: (region: Region, onSessionDetected?: () => void) => void;
   stopSessionPolling?: () => void;
 }
@@ -42,14 +43,12 @@ export function TokenDialog({
 
   if (methods.includes("sega-cookie")) {
     return (
-      <SegaCookieWizardDialog
+      <SegaLoginMethodsDialog
         region={region}
         offerCredentials={methods.includes("sega-account")}
         isOpen={isOpen}
         onOpenChange={onOpenChange}
         onTokenUpdate={onTokenUpdate}
-        startSessionPolling={startSessionPolling}
-        stopSessionPolling={stopSessionPolling}
       />
     );
   }

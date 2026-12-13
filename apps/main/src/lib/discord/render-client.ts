@@ -1,10 +1,15 @@
-import { mintRenderToken, type RenderMessage } from '@tomomai/render-token';
+import {
+  mintDiscordDeliveryToken,
+  mintRenderToken,
+  type RenderMessage,
+} from '@tomomai/render-token';
 
 /**
  * Asks the render service (apps/render) to render an image and upload it as
  * the Discord interaction followup. apps/main does all data prep (building the
- * RenderMessage) and authorizes the render by minting a signed token; the image
- * bytes go render → Discord directly (never through Vercel).
+ * RenderMessage) and signs both the render and the Discord target into one
+ * delivery token; the image bytes go render → Discord directly (never through
+ * Vercel).
  *
  * Throws on a non-2xx so callers can post their own text fallback.
  */
@@ -21,7 +26,16 @@ export async function requestDiscordRender(args: {
   if (!secret) throw new Error('RENDER_TOKEN_SECRET is not set');
   if (!base) throw new Error('RENDER_INTERNAL_URL / RENDER_PUBLIC_URL is not set');
 
-  const token = mintRenderToken(args.message, secret);
+  const d = mintDiscordDeliveryToken(
+    {
+      renderToken: mintRenderToken(args.message, secret),
+      applicationId: args.applicationId,
+      interactionToken: args.interactionToken,
+      payloadJson: JSON.stringify(args.payloadJson),
+      filename: args.filename,
+    },
+    secret,
+  );
 
   // Bound the call so a stalled render service can't hang the Vercel function —
   // a timeout lets us fall back to the text message instead of never returning.
@@ -30,13 +44,7 @@ export async function requestDiscordRender(args: {
   const res = await fetch(`${base.replace(/\/$/, '')}/discord/render`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      t: token,
-      applicationId: args.applicationId,
-      interactionToken: args.interactionToken,
-      payloadJson: args.payloadJson,
-      filename: args.filename,
-    }),
+    body: JSON.stringify({ d }),
     signal: AbortSignal.timeout(25_000),
   });
   if (!res.ok) {

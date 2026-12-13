@@ -1,140 +1,66 @@
 "use client";
 
-import { forwardRef } from "react";
+import { useTranslations } from "next-intl";
 import { useGame } from "@/components/providers/game-provider";
 import { CoverImage } from "@/components/cover-image";
-import { ChartTypeBadge } from "@/components/games/chart-type-badge";
-import { formatGameScore, formatGameRating, formatGameLevel, getGameDifficulty, getGameStatusLabels } from "@/lib/games/presentation";
+import { ChartMeta } from "@/components/games/chart-meta";
+import { formatGameScore, formatGameRating, getGameDifficulty, getGameStatusLabels } from "@/lib/games/presentation";
 import type { PercentileEntry } from "@/lib/games/maimai/percentile/types";
 import { cn } from "@/lib/utils";
-import { GAME_UI } from "@/components/games/registry";
+import { useSongDetail } from "@/components/db/songs/song-detail-provider";
+import { ScoreComparison } from "./score-comparison";
 import type { DisplayScore } from "./types";
 
-// Component for rendering individual song cards in grid view
-export const SongGridCard = forwardRef<HTMLDivElement, { song: DisplayScore & { rating?: number }; percentile?: PercentileEntry } & React.HTMLAttributes<HTMLDivElement>>(({ song, percentile, ...props }, ref) => {
+export function SongGridCard({ song, percentile }: {
+  song: DisplayScore & { rating?: number };
+  percentile?: PercentileEntry;
+}) {
+  const t = useTranslations();
   const game = useGame().id;
   const difficulty = getGameDifficulty(game, song.difficultyCode);
-  const { ScoreHover } = GAME_UI[game];
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const card = e.currentTarget;
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-
-    const percentX = (x - centerX) / centerX;
-    const percentY = -((y - centerY) / centerY);
-
-    card.style.transform = `perspective(1000px) rotateY(${percentX * 8}deg) rotateX(${percentY * 8}deg) scale3d(1.02, 1.02, 1.02)`;
-
-    const glow = card.querySelector('.song-card-glow') as HTMLElement;
-    const content = card.querySelector('.song-card-content') as HTMLElement;
-
-    if (glow) {
-      glow.style.opacity = '1';
-      glow.style.background = `
-        radial-gradient(
-          circle at
-          ${x}px ${y}px,
-          rgba(255, 255, 255, 0.2),
-          rgba(255, 255, 255, 0.15),
-          rgba(255, 255, 255, 0.05),
-          transparent
-        )
-      `;
-    }
-
-    if (content) {
-      content.style.transform = 'translateZ(10px)';
-    }
-  };
-
-  const handleMouseLeave = (e: React.MouseEvent<HTMLDivElement>) => {
-    const card = e.currentTarget;
-    card.style.transform = 'perspective(1000px) rotateY(0deg) rotateX(0deg) scale3d(1, 1, 1)';
-
-    const glow = card.querySelector('.song-card-glow') as HTMLElement;
-    const content = card.querySelector('.song-card-content') as HTMLElement;
-
-    if (glow) {
-      glow.style.opacity = '0';
-    }
-
-    if (content) {
-      content.style.transform = 'translateZ(0px)';
-    }
-  };
+  const statuses = getGameStatusLabels(game, song);
+  const { openSongDetail } = useSongDetail();
 
   return (
-    <ScoreHover score={song} side="right" percentile={percentile ? { ...percentile, userAchievement: song.scoreValue } : undefined}>
-      <div
-        ref={ref}
-        {...props}
-        className={cn("relative bg-white rounded-[8px] shadow-md transition-all duration-300 ease-out cursor-pointer ring-2",
-          difficulty.classes.ring,
-          props.className
-        )}
-        style={{ ...props.style, aspectRatio: '16/10', transformStyle: 'preserve-3d', transform: 'perspective(1000px)' }}
-        onMouseMove={(e) => { handleMouseMove(e); props.onMouseMove?.(e); }}
-        onMouseLeave={(e) => { handleMouseLeave(e); props.onMouseLeave?.(e); }}
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => openSongDetail({ publicId: song.songId })}
+        className="group/jacket @container block w-full min-w-0 cursor-pointer rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-[6px] focus-visible:outline-primary"
       >
-        {/* Song Cover Background */}
-        <CoverImage
-          coverUrl={song.cover}
-          alt={song.songName}
-          fill
-          className="object-cover rounded-[8px] overflow-hidden"
-          loading="lazy"
-          sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33.3vw, (min-width: 375px) 50vw, 100vw"
-        />
-
-        {/* Dark overlay for text readability */}
-        <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/40 to-transparent rounded-[8px] overflow-hidden" />
-
-        {/* Difficulty Badge */}
-        <div className={cn(
-          "absolute top-[-0.5px] right-[-0.5px] px-1.5 py-0.5 rounded-tr-[8px] rounded-bl-[8px] overflow-hidden text-[10px] font-semibold text-white",
-          difficulty.classes.cardBadge,
-        )}>
-          {formatGameLevel(game, song.levelPrecise, song.difficultyCode)}
-        </div>
-
-        {/* Glow Effect */}
-        <div className="song-card-glow absolute inset-[-2px] opacity-0 transition-opacity duration-300 pointer-events-none rounded-[8px] overflow-hidden" />
-
-        <div className="song-card-content relative w-full h-full transition-transform duration-300"
-          style={{ transform: 'translateZ(30px)' }}>
-          {/* Song Type Badge */}
-          <div className="absolute top-2.5 left-2.5 2xs:max-xs:left-2 2xs:max-xs:top-2 2xs:max-xs:scale-75 origin-top-left z-30">
-            <ChartTypeBadge typeCode={song.typeCode} size="md" />
-          </div>
-
-          {/* Song Info */}
-          <div className="absolute bottom-0 left-0 right-0 p-2.5 text-white z-30">
-            <div className="2xs:max-xs:text-xs text-sm font-[600] truncate mb-0.5 drop-shadow-md">
-              {song.songName}
-            </div>
-
-            {/* Achievement and Rating */}
-            <div className="flex justify-between items-end">
-              <div className="2xs:max-xs:text-2xs text-xs space-x-1 2xs:max-xs:space-x-0.5">
-                <span className="2xs:max-xs:text-[9px] font-mono font-medium drop-shadow-md">
-                  {formatGameScore(game, song.scoreValue)}
-                </span>
-                <span className="2xs:max-xs:text-[7px] text-[10px] opacity-75 drop-shadow-md whitespace-nowrap">
-                  {getGameStatusLabels(game, song).join(" ")}
-                </span>
-              </div>
-              <span className="2xs:max-xs:text-sm text-right text-lg font-bold font-mono drop-shadow-md leading-none align-bottom">
-                {song.rating == null ? "" : formatGameRating(game, song.rating)}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </ScoreHover>
+        <span className={cn("relative block aspect-square overflow-hidden rounded-[10%] bg-muted shadow-sm ring-2 ring-offset-2 ring-offset-background group-hover/jacket:shadow-md", difficulty.classes.ring)}>
+          <CoverImage
+            coverUrl={song.cover}
+            alt=""
+            fill
+            className="object-cover"
+            loading="lazy"
+            sizes="(min-width: 1200px) 220px, (min-width: 768px) 22vw, (min-width: 480px) 33vw, 50vw"
+          />
+          {statuses.length > 0 && (
+            <span className="absolute top-2 right-2 max-w-[calc(100%-3rem)] rounded-md bg-black/80 px-1.5 py-0.5 text-right text-[10px] leading-tight font-bold text-white">
+              {statuses.join(" · ")}
+            </span>
+          )}
+          <ChartMeta
+            chart={song}
+            className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/90 via-black/55 to-transparent px-[6%] pt-7 pb-[5%] text-white"
+          />
+        </span>
+        <span className="mt-2 block truncate text-sm font-semibold tracking-tight" title={song.songName}>
+          {song.songName}
+        </span>
+        <span className="flex flex-wrap items-baseline justify-between gap-x-1 font-mono text-xs leading-5 tracking-tight @[10rem]:text-sm">
+          <span>{formatGameScore(game, song.scoreValue)}</span>
+          {song.rating != null && (
+            <span className="font-bold text-primary @[10rem]:text-base">
+              <span className="sr-only">{t("common.rating")} </span>
+              {formatGameRating(game, song.rating)}
+            </span>
+          )}
+        </span>
+      </button>
+      {percentile && <ScoreComparison song={song} percentile={percentile} className="absolute top-1 left-1 bg-background/95" />}
+    </div>
   );
-});
-SongGridCard.displayName = "SongGridCard";
+}

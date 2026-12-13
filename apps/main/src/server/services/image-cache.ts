@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from 'crypto';
+import { agentFetch, isMaimaidxJpHost } from '@/lib/http-agent';
 import { isProxiedImageUrl } from '@/lib/images';
 import { isServerless } from '@/lib/utils';
 import { gzip, gunzip } from 'zlib';
@@ -38,20 +39,14 @@ export async function cacheImage(url: string): Promise<void> {
     } catch {
     }
 
-    const { Agent } = await import('undici');
-    const httpsAgent = new Agent({
-      connect: {
-        rejectUnauthorized: false
-      }
-    });
-
-    const response = await fetch(url, {
-      // @ts-ignore - dispatcher property exists but TypeScript doesn't recognize it
-      dispatcher: httpsAgent,
+    const requestInit: RequestInit = {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
       },
-    });
+    };
+    const response = isMaimaidxJpHost(url)
+      ? await agentFetch(url, requestInit)
+      : await fetch(url, requestInit);
 
     if (!response.ok) {
       throw new Error(`Failed to fetch image: ${response.status} ${response.statusText}`);

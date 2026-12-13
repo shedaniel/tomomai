@@ -210,6 +210,38 @@ export type MirrorResult =
   | { url: string; reason?: undefined }
   | { url: null; reason: "dead" | "transient" };
 
+const ALLOWED_AVATAR_HOSTS = new Set([
+  "cdn.discordapp.com",
+  "media.discordapp.net",
+  "pbs.twimg.com",
+  "abs.twimg.com",
+]);
+
+const ALLOWED_AVATAR_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+]);
+
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+
+function isAllowedAvatarSourceUrl(remoteUrl: string): boolean {
+  try {
+    const parsed = new URL(remoteUrl);
+    return (
+      parsed.protocol === "https:" &&
+      parsed.username === "" &&
+      parsed.password === "" &&
+      parsed.port === "" &&
+      ALLOWED_AVATAR_HOSTS.has(parsed.hostname.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function mirrorRemoteAvatarToR2(
   remoteUrl: string,
   { timeoutMs = 5000 }: { timeoutMs?: number } = {},
@@ -217,12 +249,15 @@ export async function mirrorRemoteAvatarToR2(
   if (isR2AvatarUrl(remoteUrl)) {
     return { url: remoteUrl };
   }
+  if (!isAllowedAvatarSourceUrl(remoteUrl)) {
+    return { url: null, reason: "dead" };
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
-    response = await fetch(remoteUrl, { signal: controller.signal, redirect: "follow" });
+    response = await fetch(remoteUrl, { signal: controller.signal, redirect: "error" });
   } catch {
     return { url: null, reason: "transient" };
   } finally {
@@ -239,8 +274,13 @@ export async function mirrorRemoteAvatarToR2(
     return { url: null, reason: "dead" };
   }
 
-  const contentType = (response.headers.get("content-type") || "").toLowerCase();
-  if (!contentType.startsWith("image/")) {
+  const contentType = (response.headers.get("content-type") || "").split(";")[0]!.trim().toLowerCase();
+  if (!ALLOWED_AVATAR_MIME_TYPES.has(contentType)) {
+    return { url: null, reason: "dead" };
+  }
+
+  const contentLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_AVATAR_BYTES) {
     return { url: null, reason: "dead" };
   }
 
@@ -250,7 +290,7 @@ export async function mirrorRemoteAvatarToR2(
   } catch {
     return { url: null, reason: "transient" };
   }
-  if (buffer.length === 0) {
+  if (buffer.length === 0 || buffer.length > MAX_AVATAR_BYTES) {
     return { url: null, reason: "dead" };
   }
 

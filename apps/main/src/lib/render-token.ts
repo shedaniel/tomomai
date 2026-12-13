@@ -4,7 +4,8 @@
  * apps/main does ALL data prep (see server/services/games/maimai/render/messages.ts), builds a
  * `RenderMessage`, then either:
  *   - 302s the client to  `${RENDER_PUBLIC_URL}/img?t=<token>`  (web download)
- *   - POSTs the token to  `${RENDER_INTERNAL_URL}/discord/render`  (Discord)
+ *   - wraps it with the Discord target in a signed delivery token and POSTs it
+ *     to `${RENDER_INTERNAL_URL}/discord/render`  (Discord)
  *
  * The token carries the full render payload (HMAC-signed); apps/render has zero
  * DB access. See docs/render-token-v3.md for the wire format.

@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 
-const { rows, verifyAccessToken } = vi.hoisted(() => ({
+const { rows, verifyJwsAccessToken } = vi.hoisted(() => ({
   rows: [] as unknown[][],
-  verifyAccessToken: vi.fn(),
+  verifyJwsAccessToken: vi.fn(),
 }));
 
-vi.mock("better-auth/oauth2", () => ({ verifyAccessToken }));
+vi.mock("better-auth/oauth2", () => ({ verifyJwsAccessToken }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { verifyApiKey: vi.fn() } } }));
 vi.mock("@/lib/db", () => {
   const chain: Record<string, unknown> = {};
@@ -59,8 +59,8 @@ const future = new Date(Date.now() + 60_000);
 
 beforeEach(() => {
   rows.length = 0;
-  verifyAccessToken.mockReset();
-  verifyAccessToken.mockResolvedValue({ sub: "user-1", azp: "client-1", scope: "user:metadata:read" });
+  verifyJwsAccessToken.mockReset();
+  verifyJwsAccessToken.mockResolvedValue({ sub: "user-1", azp: "client-1", scope: "user:metadata:read" });
 });
 
 describe("OAuth access tokens", () => {
@@ -91,5 +91,32 @@ describe("OAuth access tokens", () => {
   it("grants the ready scope to tokens whose app did not request it", async () => {
     rows.push([{ id: "t1", userId: "user-1", scopes: ["user:metadata:read"], expiresAt: future, clientDisabled: false }]);
     expect((await call("opaque-token", readyHandler)).status).toBe(200);
+  });
+});
+
+describe("official-only scopes", () => {
+  const tokenWriteHandler = withApiKey(keyedSpec("fetch:token:write"), async (_req, key) => Response.json({ userId: key.userId }));
+
+  it.each([
+    [{ official: true }, 200],
+    [{ official: false }, 403],
+    [null, 403],
+  ])("serves a JWT only for an official client: metadata %j", async (metadata, status) => {
+    verifyJwsAccessToken.mockResolvedValue({ sub: "user-1", azp: "client-1", scope: "fetch:token:write" });
+    rows.push([{ disabled: false, skipConsent: false, metadata, consentId: "c1" }]);
+    expect((await call(jwt, tokenWriteHandler)).status).toBe(status);
+  });
+
+  it.each([
+    [{ official: true }, 200],
+    [JSON.stringify({ official: true }), 200],
+    [{}, 403],
+  ])("serves an opaque token only for an official client: metadata %j", async (clientMetadata, status) => {
+    rows.push([{ id: "t1", userId: "user-1", scopes: ["fetch:token:write"], expiresAt: future, clientDisabled: false, clientMetadata }]);
+    expect((await call("opaque-token", tokenWriteHandler)).status).toBe(status);
+  });
+
+  it("refuses API keys", async () => {
+    expect((await call("tmk_key", tokenWriteHandler)).status).toBe(403);
   });
 });
