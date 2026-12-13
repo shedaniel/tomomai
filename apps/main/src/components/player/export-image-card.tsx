@@ -117,7 +117,7 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
   const [selectedCreditAt, setSelectedCreditAt] = useState<number | null>(initialParams.credit);
 
   // Daily plays state
-  const [chosenDay, setSelectedDay] = useState<string | undefined>(initialParams.day);
+  const [chosenDay, setChosenDay] = useState<string | undefined>(initialParams.day);
   const [dailyImageKey, setDailyImageKey] = useState(0);
   const [loadedDailyUrl, setLoadedDailyUrl] = useState<string | null>(null);
   const [dailyUrlExtra, setDailyUrlExtra] = useState<Record<string, string>>({});
@@ -140,7 +140,7 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
   useEffect(() => {
     if (lastScopeKey.current === scopeKey) return;
     lastScopeKey.current = scopeKey;
-    setSelectedDay(undefined);
+    setChosenDay(undefined);
     setSelectedCreditAt(null);
     if (exportKind !== "profile") writeExportParams(exportKind);
   }, [scopeKey, exportKind]);
@@ -153,6 +153,7 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
   const handleExportKindChange = (value: string) => {
     const kind = value as ExportKind;
     setExportKind(kind);
+    if (kind === "daily") setChosenDay(selectedDay);
     writeExportParams(kind, { credit: selectedCreditAt, day: selectedDay });
   };
 
@@ -180,7 +181,7 @@ export function ExportImageCard({ snapshot, region, showPlays = true, username, 
   };
 
   const handleDailyDayChange = (day: string) => {
-    setSelectedDay(day);
+    setChosenDay(day);
     setDailyImageKey(prev => prev + 1);
     setDailyUrlExtra({});
     writeExportParams("daily", { day });
